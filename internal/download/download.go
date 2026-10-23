@@ -49,6 +49,8 @@ type Options struct {
 	Progress     func(done, total int64)
 	// [bootimus-fork L1] fork-patch: download-proxy
 	Proxy *url.URL
+	// [bootimus-fork L1] fork-patch: download-resume
+	Resume bool
 }
 
 type Result struct {
@@ -133,6 +135,9 @@ func ToFile(ctx context.Context, address, path string, options Options) (result 
 			err = explain(parent, ctx, err)
 		}
 	}()
+	if options.Resume {
+		return toResumeFile(ctx, address, path, options, stall, watchdog)
+	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
