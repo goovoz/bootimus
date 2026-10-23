@@ -48,6 +48,8 @@ async function downloadImageRow(actions) {
     const request = { url: imageRowURL(actions), description: `${distro} ${release}`, catalogue_id: catalogue, catalogue_release: release };
     if (sha256) request.sha256 = sha256;
     if (checksum) request.checksum_url = checksum;
+    // [bootimus-fork L1] fork-patch: download-proxy
+    request.use_proxy = !!document.getElementById('get-iso-use-proxy')?.checked;
     const buttons = actions.querySelectorAll('button');
     buttons.forEach(button => { button.setAttribute('aria-disabled', 'true'); });
     await startImageDownload(request);
@@ -94,7 +96,12 @@ async function submitImageDownload(event) {
     const submit = form.querySelector('[type="submit"]');
     if (submit.getAttribute('aria-disabled') === 'true') return;
     submit.setAttribute('aria-disabled', 'true');
-    const started = await startImageDownload({ url: form.elements.url.value.trim(), description: form.elements.description.value });
+    const started = await startImageDownload({
+        url: form.elements.url.value.trim(),
+        description: form.elements.description.value,
+        // [bootimus-fork L1] fork-patch: download-proxy
+        use_proxy: !!form.elements.use_proxy?.checked,
+    });
     submit.removeAttribute('aria-disabled');
     if (started) closeModal('download-modal');
 }

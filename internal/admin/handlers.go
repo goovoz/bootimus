@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -3401,6 +3402,56 @@ func formatBytes(bytes int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
 
+// [bootimus-fork L1] fork-patch: download-proxy
+// normalizeProxyURL accepts "host:port" or a full proxy URL and attaches credentials.
+func normalizeProxyURL(addr, user, pass string) (*url.URL, error) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return nil, fmt.Errorf("proxy address is empty")
+	}
+	if !strings.Contains(addr, "://") {
+		addr = "http://" + addr
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid proxy address: %w", err)
+	}
+	if u.Host == "" {
+		return nil, fmt.Errorf("invalid proxy address: missing host")
+	}
+	if user != "" {
+		if pass != "" {
+			u.User = url.UserPassword(user, pass)
+		} else {
+			u.User = url.User(user)
+		}
+	}
+	return u, nil
+}
+
+// downloadClient returns the HTTP client used for ISO downloads. When useProxy is
+// set and a proxy is configured, the request is routed through it; otherwise the
+// download goes direct (and the returned note explains why, if it was requested).
+// downloadProxy resolves the proxy to use for one download. It returns nil when
+// the download should go direct, together with a short note for the log.
+func (h *Handler) downloadProxy(useProxy bool) (*url.URL, string) {
+	if !useProxy {
+		return nil, ""
+	}
+	if h.storage == nil {
+		return nil, "proxy requested but storage is unavailable; downloading directly"
+	}
+	cfg, err := h.storage.GetProxyConfig()
+	if err != nil || cfg == nil || strings.TrimSpace(cfg.Address) == "" {
+		return nil, "proxy requested but not configured in Settings; downloading directly"
+	}
+	pu, err := normalizeProxyURL(cfg.Address, cfg.Username, cfg.Password)
+	if err != nil {
+		return nil, fmt.Sprintf("proxy config unusable (%v); downloading directly", err)
+	}
+	return pu, "using proxy " + pu.Redacted()
+}
+
 func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 	filename := r.URL.Query().Get("filename")
 	if filename == "" {
@@ -4576,6 +4627,37 @@ func (h *Handler) RunScheduledTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Task dispatched"})
+}
+
+// [bootimus-fork L1] fork-patch: download-proxy
+func (h *Handler) GetProxyConfig(w http.ResponseWriter, r *http.Request) {
+	cfg, err := h.storage.GetProxyConfig()
+	if err != nil {
+		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
+		return
+	}
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: cfg})
+}
+
+func (h *Handler) UpdateProxyConfig(w http.ResponseWriter, r *http.Request) {
+	var cfg models.ProxyConfig
+	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request"})
+		return
+	}
+	cfg.Address = strings.TrimSpace(cfg.Address)
+	cfg.Username = strings.TrimSpace(cfg.Username)
+	if cfg.Address != "" {
+		if _, err := normalizeProxyURL(cfg.Address, cfg.Username, cfg.Password); err != nil {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+			return
+		}
+	}
+	if err := h.storage.UpdateProxyConfig(&cfg); err != nil {
+		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
+		return
+	}
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Proxy settings saved", Data: cfg})
 }
 
 func (h *Handler) GetWebhookConfig(w http.ResponseWriter, r *http.Request) {
