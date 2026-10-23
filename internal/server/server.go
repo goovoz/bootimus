@@ -1632,6 +1632,9 @@ func (s *Server) setupAdminInterface(mux *http.ServeMux) {
 	adminHandler.BootAuthReady = s.AdminTLSEnabled
 	adminHandler.OpenAccess = s.config.Auth == nil
 	mux.HandleFunc("/boot-auth", s.handleBootAuthentication)
+	// [bootimus-fork L1] fork-patch: download-resume
+	// Drop leftover .part files nothing is writing to any more.
+	adminHandler.CleanupStaleDownloads()
 	if s.scheduler != nil {
 		adminHandler.SchedulerReload = s.scheduler.Reload
 		adminHandler.SchedulerRunNow = s.scheduler.RunNow

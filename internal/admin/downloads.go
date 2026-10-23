@@ -205,12 +205,14 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	if proxyNote != "" {
 		log.Printf("ISO download %s: %s", req.Filename, proxyNote)
 	}
-	workFile := download.WorkFile(h.isoDir)
+	// [bootimus-fork L1] fork-patch: download-resume
+	// A stable partial next to the destination can be continued after a restart.
+	workFile := download.ResumeFile(destPath)
 	if err := run.WorkPath(workFile); err != nil {
 		return err
 	}
 	defer download.RemoveWorkFile(workFile)
-	result, err := download.ToFile(ctx, req.URL, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress, Proxy: proxyURL})
+	result, err := download.ToFile(ctx, req.URL, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress, Proxy: proxyURL, Resume: true})
 	if err != nil {
 		return err
 	}
@@ -218,6 +220,7 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 	run.Stage(stageVerifying)
 	if expected != "" && result.SHA256 != expected {
 		run.Detail("verification", "mismatch")
+		download.DiscardResume(workFile)
 		return fmt.Errorf("SHA-256 mismatch: expected %s but the download hashed to %s; the file has been removed", expected, result.SHA256)
 	}
 	if expected != "" {
@@ -229,6 +232,7 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 		img, err := uki.Inspect(workFile)
 		if err != nil {
 			log.Printf("Downloaded %s is not a unified kernel image: %v", req.Filename, err)
+			download.DiscardResume(workFile)
 			return errors.New("not a unified kernel image")
 		}
 		syncFile.BootMethod = imagescan.BootMethodUKI
@@ -237,13 +241,22 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 
 	run.Stage(stageSaving)
 	if err := download.Commit(workFile, destPath); err != nil {
+		download.DiscardResume(workFile)
 		return err
 	}
+	download.RemoveResumeMeta(workFile)
 	log.Printf("Completed ISO download: %s (%d bytes)", req.Filename, result.Bytes)
 	if err := h.registerDownload(req, syncFile, result.SHA256, expected != ""); err != nil {
 		return fmt.Errorf("the file was saved but could not be added to the library: %w", err)
 	}
 	return nil
+}
+
+// [bootimus-fork L1] fork-patch: download-resume
+// CleanupStaleDownloads drops leftover partial downloads that nobody is writing
+// to any more. Recent ones are kept: they are what the next retry resumes from.
+func (h *Handler) CleanupStaleDownloads() {
+	download.RemoveStaleResumes(h.isoDir, download.ResumeRetention)
 }
 
 func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, checksum string, verified bool) error {
