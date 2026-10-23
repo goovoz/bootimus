@@ -47,6 +47,8 @@ type Options struct {
 	StallTimeout time.Duration
 	UserAgent    string
 	Progress     func(done, total int64)
+	// [bootimus-fork L1] fork-patch: download-proxy
+	Proxy *url.URL
 }
 
 type Result struct {
@@ -141,6 +143,9 @@ func ToFile(ctx context.Context, address, path string, options Options) (result 
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true
+	if options.Proxy != nil {
+		transport.Proxy = http.ProxyURL(options.Proxy)
+	}
 	defer transport.CloseIdleConnections()
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {

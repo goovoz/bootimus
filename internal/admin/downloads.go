@@ -47,6 +47,8 @@ type imageDownload struct {
 	ChecksumURL      string `json:"checksum_url,omitempty"`
 	CatalogueID      string `json:"catalogue_id,omitempty"`
 	CatalogueRelease string `json:"catalogue_release,omitempty"`
+	// [bootimus-fork L1] fork-patch: download-proxy
+	UseProxy bool `json:"use_proxy,omitempty"`
 }
 
 func isoDownloadFilename(rawURL, requested string) (string, error) {
@@ -198,12 +200,17 @@ func (h *Handler) runImageDownload(ctx context.Context, run *jobs.Run) error {
 
 	run.Stage(stageDownloading)
 	log.Printf("Starting ISO download: %s from %s", req.Filename, jobs.Redact(req.URL))
+	// [bootimus-fork L1] fork-patch: download-proxy
+	proxyURL, proxyNote := h.downloadProxy(req.UseProxy)
+	if proxyNote != "" {
+		log.Printf("ISO download %s: %s", req.Filename, proxyNote)
+	}
 	workFile := download.WorkFile(h.isoDir)
 	if err := run.WorkPath(workFile); err != nil {
 		return err
 	}
 	defer download.RemoveWorkFile(workFile)
-	result, err := download.ToFile(ctx, req.URL, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress})
+	result, err := download.ToFile(ctx, req.URL, workFile, download.Options{StallTimeout: h.stallTimeout, Progress: run.Progress, Proxy: proxyURL})
 	if err != nil {
 		return err
 	}
