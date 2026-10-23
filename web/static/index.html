@@ -2634,9 +2634,10 @@
                     <textarea id="download-description" name="description" placeholder="Optional description" rows="3"></textarea>
                 </div>
                 <!-- [bootimus-fork L1] fork-patch: download-proxy -->
-                <div class="form-group checkbox-group">
-                    <input type="checkbox" id="download-use-proxy" name="use_proxy">
-                    <label for="download-use-proxy">Use proxy for download</label>
+                <div class="form-group checkbox-group" style="gap: 4px;">
+                    <input type="checkbox" id="download-use-proxy" name="use_proxy"
+                           style="margin: 0; padding: 0; width: auto; height: auto; flex: 0 0 auto;">
+                    <label for="download-use-proxy" style="margin: 0; line-height: 1;">Use proxy for download</label>
                 </div>
                 <small style="color: var(--text-secondary); display: block; margin-top: -8px;">
                     Route this download through the proxy configured in Settings.
@@ -3130,8 +3131,9 @@
             </p>
             <p class="image-transfer-note" data-i18n="images.download_background">Downloads carry on in the background. You can close this window, go to another page or close your browser. Jobs in the title bar shows how they are getting on.</p>
             <!-- [bootimus-fork L1] fork-patch: download-proxy -->
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 10px; color: var(--text-secondary);">
-                <input type="checkbox" id="get-iso-use-proxy" style="margin: 0;">
+            <label style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1; margin: 0 0 10px; color: var(--text-secondary);">
+                <input type="checkbox" id="get-iso-use-proxy"
+                       style="margin: 0; padding: 0; width: auto; height: auto; flex: 0 0 auto;">
                 Use proxy for download
             </label>
             <input type="search" class="toolbar-filter" data-i18n-aria-label="ui.filter_list" aria-label="Filter this list" id="get-iso-filter" placeholder="Filter…" oninput="renderGetImagesList(this.value)" style="margin-bottom: 12px;">
