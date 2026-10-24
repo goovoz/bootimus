@@ -259,6 +259,22 @@ func (h *Handler) CleanupStaleDownloads() {
 	download.RemoveStaleResumes(h.isoDir, download.ResumeRetention)
 }
 
+// StartDownloadJanitor re-runs the partial-download cleanup on a timer. Doing it
+// only at startup is not enough: a host that stays up for months would never
+// clean up again. Upstream's job store prunes finished job records itself.
+func (h *Handler) StartDownloadJanitor(interval time.Duration) {
+	if interval <= 0 {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			h.CleanupStaleDownloads()
+		}
+	}()
+}
+
 func (h *Handler) registerDownload(req imageDownload, file models.SyncFile, checksum string, verified bool) error {
 	if err := h.storage.SyncImages([]models.SyncFile{file}); err != nil {
 		return err
