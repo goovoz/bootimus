@@ -6,8 +6,6 @@ package autoinstall
 import (
 	"strings"
 	"testing"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 func fillValues(t *testing.T, tpl Template) map[string]string {
@@ -51,15 +49,36 @@ func TestTemplatesAreEmbedded(t *testing.T) {
 	}
 }
 
+// 文件名决定服务端 Content-Type 与类型判定（.cfg=preseed / .ks=kickstart），
+// 官方文档明确按扩展名区分，这里卡住默认值。
+func TestDefaultFilenamesMatchFormat(t *testing.T) {
+	want := map[string]string{
+		"preseed":      ".cfg",
+		"kickstart":    ".ks",
+		"autoinstall":  ".yaml",
+		"autounattend": ".xml",
+	}
+	for _, tpl := range Templates() {
+		suffix, ok := want[tpl.Format]
+		if !ok {
+			t.Errorf("%s: unknown format %q", tpl.ID, tpl.Format)
+			continue
+		}
+		if !strings.HasSuffix(tpl.Filename, suffix) {
+			t.Errorf("%s: filename %q should end in %s", tpl.ID, tpl.Filename, suffix)
+		}
+	}
+}
+
 func TestEveryTemplateRenders(t *testing.T) {
 	markers := map[string][]string{
 		"debian-preseed":       {"d-i passwd/username string admin", "d-i netcfg/get_hostname string bootimus-node"},
-		"rhel-kickstart":       {"rootpw --plaintext", "%packages", "autopart --type=lvm"},
+		"rhel-kickstart":       {"user --name=admin", "%packages", "autopart --type=lvm"},
 		"ubuntu-autoinstall":   {"autoinstall:", `hostname: "bootimus-node"`, "layout:"},
-		"windows-autounattend": {"<ComputerName>BOOTIMUS-PC</ComputerName>", "<AcceptEula>true</AcceptEula>"},
+		"windows-autounattend": {"<ComputerName>BOOTIMUS-PC</ComputerName>", "<AcceptEula>true</AcceptEula>", "<LocalAccount"},
 	}
 	for _, tpl := range Templates() {
-		out, err := Render(tpl.ID, fillValues(t, tpl))
+		out, err := RenderTemplate(tpl.ID, fillValues(t, tpl))
 		if err != nil {
 			t.Fatalf("%s: render failed: %v", tpl.ID, err)
 		}
@@ -68,14 +87,17 @@ func TestEveryTemplateRenders(t *testing.T) {
 				t.Errorf("%s: output missing %q\n%s", tpl.ID, want, out)
 			}
 		}
-		if err := Validate(tpl.Format, out); err != nil {
+		if err := ValidateTemplate(tpl.Format, out); err != nil {
 			t.Errorf("%s: produced invalid output: %v", tpl.ID, err)
+		}
+		if tpl.Format != "autounattend" && strings.Contains(out, "Sup3rSecret!") {
+			t.Errorf("%s: 明文口令泄漏到文件里\n%s", tpl.ID, out)
 		}
 	}
 }
 
 func TestRenderHonoursValues(t *testing.T) {
-	out, err := Render("rhel-kickstart", map[string]string{
+	out, err := RenderTemplate("rhel-kickstart", map[string]string{
 		"hostname":      "node-42",
 		"username":      "ops",
 		"password":      "hunter2hunter2",
@@ -88,30 +110,47 @@ func TestRenderHonoursValues(t *testing.T) {
 	for _, want := range []string{
 		"network --bootproto=dhcp --device=link --activate --hostname=node-42",
 		"user --name=ops",
-		"rootpw --plaintext rootpw123456",
+		"rootpw --iscrypted $6$",
 		"autopart --type=plain",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q\n%s", want, out)
 		}
 	}
+	if strings.Contains(out, "hunter2hunter2") || strings.Contains(out, "rootpw123456") {
+		t.Errorf("plain-text password leaked:\n%s", out)
+	}
 }
 
-func TestRenderRootPasswordFallsBackToUserPassword(t *testing.T) {
-	out, err := Render("debian-preseed", map[string]string{"password": "only-one-pass"})
+func TestPreseedUsesCryptedPasswords(t *testing.T) {
+	out, err := RenderTemplate("debian-preseed", map[string]string{"password": "only-one-pass"})
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if !strings.Contains(out, "d-i passwd/root-password password only-one-pass") {
-		t.Errorf("root password did not fall back to the user password:\n%s", out)
+	if !strings.Contains(out, "d-i passwd/user-password-crypted password $6$") {
+		t.Errorf("preseed 应写 crypted 口令:\n%s", out)
+	}
+	// root 口令留空时不写 root 口令行（root 登录默认关闭）
+	if strings.Contains(out, "passwd/root-password") {
+		t.Errorf("root 口令留空时不应出现 root-password 行:\n%s", out)
 	}
 	if strings.Contains(out, "d-i passwd/root-login boolean true") {
-		t.Errorf("root login should default to disabled:\n%s", out)
+		t.Errorf("root login 默认应关闭:\n%s", out)
+	}
+}
+
+func TestKickstartLocksRootWhenNoRootPassword(t *testing.T) {
+	out, err := RenderTemplate("rhel-kickstart", map[string]string{"password": "pw12345678"})
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if !strings.Contains(out, "rootpw --lock") {
+		t.Errorf("未给 root 口令时应锁 root:\n%s", out)
 	}
 }
 
 func TestRenderRejectsMissingRequired(t *testing.T) {
-	_, err := Render("ubuntu-autoinstall", map[string]string{"hostname": "x"})
+	_, err := RenderTemplate("ubuntu-autoinstall", map[string]string{"hostname": "x"})
 	if err == nil {
 		t.Fatal("expected an error when the password is missing")
 	}
@@ -121,13 +160,13 @@ func TestRenderRejectsMissingRequired(t *testing.T) {
 }
 
 func TestRenderRejectsUnknownTemplate(t *testing.T) {
-	if _, err := Render("nope", nil); err == nil {
+	if _, err := RenderTemplate("nope", nil); err == nil {
 		t.Fatal("expected an error for an unknown template")
 	}
 }
 
 func TestAutoinstallPasswordIsHashed(t *testing.T) {
-	out, err := Render("ubuntu-autoinstall", map[string]string{"password": "Sup3rSecret!"})
+	out, err := RenderTemplate("ubuntu-autoinstall", map[string]string{"password": "Sup3rSecret!"})
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
@@ -140,16 +179,34 @@ func TestAutoinstallPasswordIsHashed(t *testing.T) {
 			hash = strings.Trim(strings.TrimSpace(strings.SplitN(line, ":", 2)[1]), `"`)
 		}
 	}
-	if hash == "" {
-		t.Fatalf("no password line found:\n%s", out)
+	if !strings.HasPrefix(hash, "$6$") {
+		t.Fatalf("Ubuntu autoinstall 需要 sha512-crypt（$6$）口令，实际 %q", hash)
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte("Sup3rSecret!")); err != nil {
-		t.Fatalf("password line is not a bcrypt hash of the input: %v", err)
+}
+
+func TestWindowsCreatesLocalAccount(t *testing.T) {
+	out, err := RenderTemplate("windows-autounattend", map[string]string{
+		"password":       "AdminPass123",
+		"local_user":     "labuser",
+		"local_password": "LabPass456",
+	})
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	for _, want := range []string{
+		`<LocalAccount wcm:action="add"`,
+		"<Name>labuser</Name>",
+		"<Group>Administrators</Group>",
+		"<Value>LabPass456</Value>",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q\n%s", want, out)
+		}
 	}
 }
 
 func TestAutoinstallPackageList(t *testing.T) {
-	out, err := Render("ubuntu-autoinstall", map[string]string{
+	out, err := RenderTemplate("ubuntu-autoinstall", map[string]string{
 		"password": "Sup3rSecret!",
 		"packages": "curl, htop\njq",
 	})
@@ -178,7 +235,7 @@ func TestPerClientHostnameKeepsToken(t *testing.T) {
 
 		values := fillValues(t, tpl)
 		values["hostname"] = hostnameVar.Placeholder
-		out, err := Render(tpl.ID, values)
+		out, err := RenderTemplate(tpl.ID, values)
 		if err != nil {
 			t.Fatalf("%s: 按客户端渲染失败: %v", tpl.ID, err)
 		}
@@ -188,15 +245,14 @@ func TestPerClientHostnameKeepsToken(t *testing.T) {
 		if strings.Contains(out, "\x00") {
 			t.Errorf("%s: 哨兵字符泄漏到输出里\n%s", tpl.ID, out)
 		}
-		if err := Validate(tpl.Format, out); err != nil {
+		if err := ValidateTemplate(tpl.Format, out); err != nil {
 			t.Errorf("%s: 带占位符的产物没通过校验: %v\n%s", tpl.ID, err, out)
 		}
 	}
 }
 
 func TestPerClientTokenIsOnlyForDeclaredVars(t *testing.T) {
-	// 普通字段填成占位符文本时应原样输出（不能悄悄变成 token 替换）
-	out, err := Render("rhel-kickstart", map[string]string{
+	out, err := RenderTemplate("rhel-kickstart", map[string]string{
 		"password": "Sup3rSecret!",
 		"username": "{{HOSTNAME}}",
 	})
@@ -220,14 +276,14 @@ func TestValidateRejectsBrokenFiles(t *testing.T) {
 		{"nonsense", "whatever"},
 	}
 	for _, c := range cases {
-		if err := Validate(c.format, c.content); err == nil {
-			t.Errorf("Validate(%s) accepted invalid input: %q", c.format, c.content)
+		if err := ValidateTemplate(c.format, c.content); err == nil {
+			t.Errorf("ValidateTemplate(%s) accepted invalid input: %q", c.format, c.content)
 		}
 	}
 }
 
 func TestOptionalDiskIsOmitted(t *testing.T) {
-	out, err := Render("debian-preseed", map[string]string{"password": "pw12345678", "disk": ""})
+	out, err := RenderTemplate("debian-preseed", map[string]string{"password": "pw12345678", "disk": ""})
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
@@ -235,7 +291,7 @@ func TestOptionalDiskIsOmitted(t *testing.T) {
 		t.Errorf("empty disk should not emit partman-auto/disk:\n%s", out)
 	}
 
-	out, err = Render("debian-preseed", map[string]string{"password": "pw12345678", "disk": "/dev/vda"})
+	out, err = RenderTemplate("debian-preseed", map[string]string{"password": "pw12345678", "disk": "/dev/vda"})
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
