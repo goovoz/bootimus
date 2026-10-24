@@ -3713,7 +3713,7 @@ func (h *Handler) RenderAutoInstallTemplate(w http.ResponseWriter, r *http.Reque
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Unknown template: " + req.Template})
 		return
 	}
-	content, err := autoinstall.Render(req.Template, req.Values)
+	content, err := autoinstall.RenderTemplate(req.Template, req.Values)
 	if err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
 		return
