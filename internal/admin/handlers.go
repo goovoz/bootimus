@@ -3460,9 +3460,6 @@ func normalizeProxyURL(addr, user, pass string) (*url.URL, error) {
 	return u, nil
 }
 
-// downloadClient returns the HTTP client used for ISO downloads. When useProxy is
-// set and a proxy is configured, the request is routed through it; otherwise the
-// download goes direct (and the returned note explains why, if it was requested).
 // downloadProxy resolves the proxy to use for one download. It returns nil when
 // the download should go direct, together with a short note for the log.
 func (h *Handler) downloadProxy(useProxy bool) (*url.URL, string) {
@@ -4710,16 +4707,40 @@ func (h *Handler) RunScheduledTask(w http.ResponseWriter, r *http.Request) {
 }
 
 // [bootimus-fork L1] fork-patch: download-proxy
+//
+// 代理口令不回显明文：接口只给掩码，前端原样提交回来时沿用库里的旧口令。
+// 想清空就把输入框删空再保存（那时传的是空串，不是掩码）。
+const proxyPasswordMask = "********"
+
+func maskProxyConfig(cfg *models.ProxyConfig) *models.ProxyConfig {
+	if cfg == nil {
+		return nil
+	}
+	out := *cfg
+	if out.Password != "" {
+		out.Password = proxyPasswordMask
+	}
+	return &out
+}
+
 func (h *Handler) GetProxyConfig(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
+		return
+	}
 	cfg, err := h.storage.GetProxyConfig()
 	if err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
 		return
 	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: cfg})
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: maskProxyConfig(cfg)})
 }
 
 func (h *Handler) UpdateProxyConfig(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut && r.Method != http.MethodPost {
+		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
+		return
+	}
 	var cfg models.ProxyConfig
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request"})
@@ -4727,6 +4748,14 @@ func (h *Handler) UpdateProxyConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg.Address = strings.TrimSpace(cfg.Address)
 	cfg.Username = strings.TrimSpace(cfg.Username)
+
+	// 前端把掩码原样提交回来，表示「这条口令没改」
+	if cfg.Password == proxyPasswordMask {
+		if existing, err := h.storage.GetProxyConfig(); err == nil && existing != nil {
+			cfg.Password = existing.Password
+		}
+	}
+
 	if cfg.Address != "" {
 		if _, err := normalizeProxyURL(cfg.Address, cfg.Username, cfg.Password); err != nil {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
@@ -4737,7 +4766,7 @@ func (h *Handler) UpdateProxyConfig(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
 		return
 	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Proxy settings saved", Data: cfg})
+	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Proxy settings saved", Data: maskProxyConfig(&cfg)})
 }
 
 func (h *Handler) GetWebhookConfig(w http.ResponseWriter, r *http.Request) {
