@@ -43,9 +43,32 @@ function imageRowURL(actions) {
     return document.getElementById(`get-iso-url-${actions.dataset.row}`).value.trim();
 }
 
+// [bootimus-fork L1] fork-patch: iso-catalog-resolve
+// Catalogue paths with version numbers drift (debian-13.5.0 → 13.7.0). Ask the
+// server for a newer sibling of the same family before starting the download;
+// a resolution failure is optional and falls back to the URL the user typed.
+async function resolveImageRowURL(actions, input) {
+    const url = input.value.trim();
+    if (!url) return url;
+    try {
+        const res = await authFetch(`${API_BASE}/iso-catalog/resolve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (data.success && data.data && data.data.url && data.data.url !== url) {
+            input.value = data.data.url;
+            showNotification('URL updated to the current release', 'info');
+            return data.data.url;
+        }
+    } catch (e) { /* resolution is an optional step */ }
+    return url;
+}
 async function downloadImageRow(actions) {
     const { distro, release, catalogue, sha256, checksum } = actions.dataset;
-    const request = { url: imageRowURL(actions), description: `${distro} ${release}`, catalogue_id: catalogue, catalogue_release: release };
+    const rowInput = document.getElementById('get-iso-url-' + actions.dataset.row);
+    const request = { url: await resolveImageRowURL(actions, rowInput), description: `${distro} ${release}`, catalogue_id: catalogue, catalogue_release: release };
     if (sha256) request.sha256 = sha256;
     if (checksum) request.checksum_url = checksum;
     // [bootimus-fork L1] fork-patch: download-proxy
