@@ -324,8 +324,18 @@ func TestSingleLineValuesAreEnforced(t *testing.T) {
 	}
 }
 
-// Linux 主机名/用户名不允许空格：kickstart 的 --name=my user 会直接解析失败。
+// Linux 用户名允许大写（useradd / Anaconda 都接受），只是不允许空格与引号。
 func TestLinuxIdentifiersRejectSpaces(t *testing.T) {
+	out, err := RenderTemplate("rhel-kickstart", map[string]string{
+		"password": "pw12345678",
+		"username": "Admin",
+	})
+	if err != nil {
+		t.Fatalf("大写用户名应被接受: %v", err)
+	}
+	if !strings.Contains(out, "user --name=Admin") {
+		t.Errorf("缺少大写用户名:\n%s", out)
+	}
 	if _, err := RenderTemplate("rhel-kickstart", map[string]string{
 		"password": "pw12345678",
 		"username": "my user",
@@ -436,14 +446,14 @@ func TestWindowsHostnameCleanedBeforeEscaping(t *testing.T) {
 		"abcdefghijklmn&": "abcdefghijklmn&amp;",
 	}
 	for in, want := range cases {
-		out, err := Render("windows-autounattend", map[string]string{
+		out, err := RenderTemplate("windows-autounattend", map[string]string{
 			"password": "AdminPass123",
 			"hostname": in,
 		})
 		if err != nil {
 			t.Fatalf("%q: render: %v", in, err)
 		}
-		if err := Validate("autounattend", out); err != nil {
+		if err := ValidateTemplate("autounattend", out); err != nil {
 			t.Fatalf("%q: 产物不是合法 XML: %v", in, err)
 		}
 		if got := between(out, "<ComputerName>", "</ComputerName>"); got != want {
