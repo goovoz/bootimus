@@ -50,11 +50,12 @@ function imageRowURL(actions) {
 async function resolveImageRowURL(actions, input) {
     const url = input.value.trim();
     if (!url) return url;
+    const useProxy = !!document.getElementById('get-iso-use-proxy')?.checked;
     try {
         const res = await authFetch(`${API_BASE}/iso-catalog/resolve`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url }),
+            body: JSON.stringify({ url, use_proxy: useProxy }),
         });
         const data = await res.json();
         if (data.success && data.data && data.data.url && data.data.url !== url) {

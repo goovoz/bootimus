@@ -87,7 +87,7 @@ func TestEveryTemplateRenders(t *testing.T) {
 				t.Errorf("%s: output missing %q\n%s", tpl.ID, want, out)
 			}
 		}
-		if err := ValidateTemplate(tpl.Format, out); err != nil {
+		if err := ValidateAnswerFile(tpl.Format, out); err != nil {
 			t.Errorf("%s: produced invalid output: %v", tpl.ID, err)
 		}
 		if tpl.Format != "autounattend" && strings.Contains(out, "Sup3rSecret!") {
@@ -253,7 +253,7 @@ func TestPerClientHostnameKeepsToken(t *testing.T) {
 		if strings.Contains(out, "\x00") {
 			t.Errorf("%s: 哨兵字符泄漏到输出里\n%s", tpl.ID, out)
 		}
-		if err := ValidateTemplate(tpl.Format, out); err != nil {
+		if err := ValidateAnswerFile(tpl.Format, out); err != nil {
 			t.Errorf("%s: 带占位符的产物没通过校验: %v\n%s", tpl.ID, err, out)
 		}
 	}
@@ -282,7 +282,7 @@ func TestWindowsPasswordWithXMLSpecialsStaysWellFormed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if err := ValidateTemplate("autounattend", out); err != nil {
+	if err := ValidateAnswerFile("autounattend", out); err != nil {
 		t.Fatalf("produced invalid XML: %v", err)
 	}
 	if strings.Contains(out, "P&ss<w0>") {
@@ -413,7 +413,7 @@ func TestSSHKeysExpandPerLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("autoinstall render: %v", err)
 	}
-	if err := ValidateTemplate("autoinstall", out); err != nil {
+	if err := ValidateAnswerFile("autoinstall", out); err != nil {
 		t.Fatalf("autoinstall 产物不是合法 YAML: %v", err)
 	}
 	if strings.Count(out, ">> /root/.ssh/authorized_keys'") != 2 {
@@ -453,7 +453,7 @@ func TestWindowsHostnameCleanedBeforeEscaping(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: render: %v", in, err)
 		}
-		if err := ValidateTemplate("autounattend", out); err != nil {
+		if err := ValidateAnswerFile("autounattend", out); err != nil {
 			t.Fatalf("%q: 产物不是合法 XML: %v", in, err)
 		}
 		if got := between(out, "<ComputerName>", "</ComputerName>"); got != want {
@@ -497,7 +497,7 @@ func TestWindowsFirmwareSelectsPartitionLayout(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: render: %v", c.firmware, err)
 		}
-		if err := ValidateTemplate("autounattend", out); err != nil {
+		if err := ValidateAnswerFile("autounattend", out); err != nil {
 			t.Fatalf("%s: produced invalid XML: %v", c.firmware, err)
 		}
 		for _, want := range c.want {
@@ -581,8 +581,8 @@ func TestValidateRejectsBrokenFiles(t *testing.T) {
 		{"nonsense", "whatever"},
 	}
 	for _, c := range cases {
-		if err := ValidateTemplate(c.format, c.content); err == nil {
-			t.Errorf("ValidateTemplate(%s) accepted invalid input: %q", c.format, c.content)
+		if err := ValidateAnswerFile(c.format, c.content); err == nil {
+			t.Errorf("ValidateAnswerFile(%s) accepted invalid input: %q", c.format, c.content)
 		}
 	}
 }
@@ -702,7 +702,7 @@ func TestAutoinstallMirrorEmitsAptPrimary(t *testing.T) {
 			t.Errorf("缺少 %q\n%s", want, out)
 		}
 	}
-	if err := ValidateTemplate("autoinstall", out); err != nil {
+	if err := ValidateAnswerFile("autoinstall", out); err != nil {
 		t.Errorf("带 apt 段的产物不是合法 YAML: %v\n%s", err, out)
 	}
 }

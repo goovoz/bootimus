@@ -3409,6 +3409,10 @@ func (h *Handler) ResolveISOCatalogURL(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		URL string `json:"url"`
+		// [bootimus-fork L1] fork-patch: iso-catalog-resolve
+		// 解析请求要和随后的下载用同一条链路（含代理），否则直连不通的用户拿到的
+		// 永远是「解析失败 → 原 URL → 404」。
+		UseProxy bool `json:"use_proxy"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid body"})
@@ -3419,7 +3423,7 @@ func (h *Handler) ResolveISOCatalogURL(w http.ResponseWriter, r *http.Request) {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "URL is required"})
 		return
 	}
-	resolved, changed, err := resolveLatestISOURL(raw)
+	resolved, changed, err := resolveLatestISOURL(h.resolveClient(req.UseProxy), raw)
 	data := map[string]any{"url": resolved, "changed": changed}
 	if err != nil {
 		data["url"] = raw
@@ -3474,6 +3478,18 @@ func (h *Handler) downloadProxy(useProxy bool) (*url.URL, string) {
 		return nil, fmt.Sprintf("proxy config unusable (%v); downloading directly", err)
 	}
 	return pu, "using proxy " + pu.Redacted()
+}
+
+// resolveClient is the HTTP client used by the "is this URL still alive?" helpers
+// (ISO catalogue resolution). It honours the same proxy choice as the download
+// that follows, with an overall timeout because a user is waiting in a dialog.
+func (h *Handler) resolveClient(useProxy bool) *http.Client {
+	pu, _ := h.downloadProxy(useProxy)
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	if pu != nil {
+		tr.Proxy = http.ProxyURL(pu)
+	}
+	return &http.Client{Transport: tr, Timeout: isoResolveTimeout}
 }
 
 func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
