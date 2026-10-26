@@ -12,7 +12,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -3402,100 +3401,6 @@ func formatBytes(bytes int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
 
-// [bootimus-fork L1] fork-patch: iso-catalog-resolve
-// 目录里带版本号的 ISO 文件名会随上游点版本变化（debian-13.5.0 → 13.7.0），
-// 前端在下载前问一次：这个 URL 还在吗？不在就按目录里最新的同类文件改掉。
-// 解析失败不报错，调用方按原 URL 继续（最多是下载时报 404）。
-func (h *Handler) ResolveISOCatalogURL(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	var req struct {
-		URL string `json:"url"`
-		// [bootimus-fork L1] fork-patch: iso-catalog-resolve
-		// 解析请求要和随后的下载用同一条链路（含代理），否则直连不通的用户拿到的
-		// 永远是「解析失败 → 原 URL → 404」。
-		UseProxy bool `json:"use_proxy"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid body"})
-		return
-	}
-	raw := strings.TrimSpace(req.URL)
-	if raw == "" {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "URL is required"})
-		return
-	}
-	resolved, changed, err := resolveLatestISOURL(h.resolveClient(req.UseProxy), raw)
-	data := map[string]any{"url": resolved, "changed": changed}
-	if err != nil {
-		data["url"] = raw
-		data["changed"] = false
-		data["note"] = err.Error()
-	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: data})
-}
-
-// [bootimus-fork L1] fork-patch: download-proxy
-// normalizeProxyURL accepts "host:port" or a full proxy URL and attaches credentials.
-func normalizeProxyURL(addr, user, pass string) (*url.URL, error) {
-	addr = strings.TrimSpace(addr)
-	if addr == "" {
-		return nil, fmt.Errorf("proxy address is empty")
-	}
-	if !strings.Contains(addr, "://") {
-		addr = "http://" + addr
-	}
-	u, err := url.Parse(addr)
-	if err != nil {
-		return nil, fmt.Errorf("invalid proxy address: %w", err)
-	}
-	if u.Host == "" {
-		return nil, fmt.Errorf("invalid proxy address: missing host")
-	}
-	if user != "" {
-		if pass != "" {
-			u.User = url.UserPassword(user, pass)
-		} else {
-			u.User = url.User(user)
-		}
-	}
-	return u, nil
-}
-
-// downloadProxy resolves the proxy to use for one download. It returns nil when
-// the download should go direct, together with a short note for the log.
-func (h *Handler) downloadProxy(useProxy bool) (*url.URL, string) {
-	if !useProxy {
-		return nil, ""
-	}
-	if h.storage == nil {
-		return nil, "proxy requested but storage is unavailable; downloading directly"
-	}
-	cfg, err := h.storage.GetProxyConfig()
-	if err != nil || cfg == nil || strings.TrimSpace(cfg.Address) == "" {
-		return nil, "proxy requested but not configured in Settings; downloading directly"
-	}
-	pu, err := normalizeProxyURL(cfg.Address, cfg.Username, cfg.Password)
-	if err != nil {
-		return nil, fmt.Sprintf("proxy config unusable (%v); downloading directly", err)
-	}
-	return pu, "using proxy " + pu.Redacted()
-}
-
-// resolveClient is the HTTP client used by the "is this URL still alive?" helpers
-// (ISO catalogue resolution). It honours the same proxy choice as the download
-// that follows, with an overall timeout because a user is waiting in a dialog.
-func (h *Handler) resolveClient(useProxy bool) *http.Client {
-	pu, _ := h.downloadProxy(useProxy)
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	if pu != nil {
-		tr.Proxy = http.ProxyURL(pu)
-	}
-	return &http.Client{Transport: tr, Timeout: isoResolveTimeout}
-}
-
 func (h *Handler) VerifyImage(w http.ResponseWriter, r *http.Request) {
 	filename := r.URL.Query().Get("filename")
 	if filename == "" {
@@ -3690,55 +3595,6 @@ func (h *Handler) UpdateAutoInstallScript(w http.ResponseWriter, r *http.Request
 		Success: true,
 		Message: "Auto-install script updated",
 		Data:    image,
-	})
-}
-
-// [bootimus-fork L1] fork-patch: autoinstall-generator
-// 模板目录：只返回元数据（变量定义 + 默认文件名），正文由 /api/autoinstall/render 现渲染。
-func (h *Handler) ListAutoInstallTemplates(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	h.sendJSON(w, http.StatusOK, Response{
-		Success: true,
-		Data:    map[string]any{"templates": autoinstall.Templates()},
-	})
-}
-
-// RenderAutoInstallTemplate 把表单值灌进内置模板，做格式校验后返回正文。
-// 保存仍走 /api/autoinstall-files/save，因此「附加到镜像 / 按客户端覆盖」逻辑不变。
-func (h *Handler) RenderAutoInstallTemplate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	var req struct {
-		Template string            `json:"template"`
-		Values   map[string]string `json:"values"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid body"})
-		return
-	}
-	tpl, ok := autoinstall.TemplateByID(req.Template)
-	if !ok {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Unknown template: " + req.Template})
-		return
-	}
-	content, err := autoinstall.RenderTemplate(req.Template, req.Values)
-	if err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-		return
-	}
-	h.sendJSON(w, http.StatusOK, Response{
-		Success: true,
-		Data: map[string]any{
-			"content":  content,
-			"filename": tpl.Filename,
-			"format":   tpl.Format,
-			"distro":   tpl.Distro,
-		},
 	})
 }
 
@@ -4720,69 +4576,6 @@ func (h *Handler) RunScheduledTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Task dispatched"})
-}
-
-// [bootimus-fork L1] fork-patch: download-proxy
-//
-// 代理口令不回显明文：接口只给掩码，前端原样提交回来时沿用库里的旧口令。
-// 想清空就把输入框删空再保存（那时传的是空串，不是掩码）。
-const proxyPasswordMask = "********"
-
-func maskProxyConfig(cfg *models.ProxyConfig) *models.ProxyConfig {
-	if cfg == nil {
-		return nil
-	}
-	out := *cfg
-	if out.Password != "" {
-		out.Password = proxyPasswordMask
-	}
-	return &out
-}
-
-func (h *Handler) GetProxyConfig(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	cfg, err := h.storage.GetProxyConfig()
-	if err != nil {
-		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
-		return
-	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Data: maskProxyConfig(cfg)})
-}
-
-func (h *Handler) UpdateProxyConfig(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut && r.Method != http.MethodPost {
-		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
-		return
-	}
-	var cfg models.ProxyConfig
-	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request"})
-		return
-	}
-	cfg.Address = strings.TrimSpace(cfg.Address)
-	cfg.Username = strings.TrimSpace(cfg.Username)
-
-	// 前端把掩码原样提交回来，表示「这条口令没改」
-	if cfg.Password == proxyPasswordMask {
-		if existing, err := h.storage.GetProxyConfig(); err == nil && existing != nil {
-			cfg.Password = existing.Password
-		}
-	}
-
-	if cfg.Address != "" {
-		if _, err := normalizeProxyURL(cfg.Address, cfg.Username, cfg.Password); err != nil {
-			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
-			return
-		}
-	}
-	if err := h.storage.UpdateProxyConfig(&cfg); err != nil {
-		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
-		return
-	}
-	h.sendJSON(w, http.StatusOK, Response{Success: true, Message: "Proxy settings saved", Data: maskProxyConfig(&cfg)})
 }
 
 func (h *Handler) GetWebhookConfig(w http.ResponseWriter, r *http.Request) {
