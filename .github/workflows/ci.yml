@@ -22,6 +22,7 @@ permissions:
 
 jobs:
 
+
   changes:
     name: Decide which checks to run
     runs-on: ubuntu-latest
@@ -43,7 +44,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: ./scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
 
-  汉化审计:
+  i18n-audit:
+    name: 汉化审计
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
