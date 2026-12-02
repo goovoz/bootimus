@@ -41,7 +41,7 @@ func TestDownloadCompletesAfterImageIsRegistered(t *testing.T) {
 	store := &downloadOrderStore{Storage: storagetest.New(t), filename: "test.iso"}
 	h := &Handler{isoDir: t.TempDir(), storage: store}
 	downloadMgr.TryBegin(srv.URL+"/pub/test.iso", "test.iso")
-	h.downloadISO(srv.URL+"/pub/test.iso", "test.iso", filepath.Join(h.isoDir, "test.iso"), downloadOptions{SHA256: hex.EncodeToString(sum[:])})
+	h.downloadISO(srv.URL+"/pub/test.iso", "test.iso", filepath.Join(h.isoDir, "test.iso"), downloadOptions{SHA256: hex.EncodeToString(sum[:])}, false)
 
 	if p := waitForDownload(t, "test.iso"); p.Status != "completed" {
 		t.Fatalf("progress = %+v", p)
