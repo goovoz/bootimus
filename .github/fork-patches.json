@@ -44,6 +44,7 @@
       "trailer": "Fork-Patch: download-proxy",
       "detector": ".github/scripts/detect-download-proxy.sh",
       "touches": [
+        "internal/admin/download_order_test.go",
         "internal/admin/handlers.go",
         "internal/models/models.go",
         "internal/server/server.go",
