@@ -55,14 +55,14 @@ jobs:
   binaries:
     name: Build & attach release assets
     needs: [prepare, checks, appliance]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.checks.result == 'success' }}
-    permissions:
-      contents: write # create/attach GitHub Releases
-    runs-on: ubuntu-latest
     # [bootimus-fork L1] 该 workflow 只在上游仓库运行：fork 里 docker job 会推到
     # garybowers/bootimus（别人的 Docker Hub 命名空间）且缺 secrets 必然失败。
     # fork 的发布见 .github/workflows/fork-release.yml（ghcr + 同版本号）。
-    if: github.repository == 'garybowers/bootimus'
+    # 上游加了 !cancelled() 依赖保护后与上面的 fork 条件合成一条 if：YAML 不允许重复键。
+    if: ${{ github.repository == 'garybowers/bootimus' && !cancelled() && needs.prepare.result == 'success' && needs.checks.result == 'success' }}
+    permissions:
+      contents: write # create/attach GitHub Releases
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
