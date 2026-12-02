@@ -2430,6 +2430,10 @@ type BootloaderSet struct {
 	BuiltIn bool             `json:"built_in"`
 }
 
+func validPathSegment(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}
+
 func (h *Handler) CreateBootloaderSet(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		h.sendJSON(w, http.StatusMethodNotAllowed, Response{Success: false, Error: "Method not allowed"})
@@ -2455,6 +2459,10 @@ func (h *Handler) CreateBootloaderSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setName = filepath.Base(setName)
+	if !validPathSegment(setName) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid set name"})
+		return
+	}
 
 	setDir := filepath.Join(h.bootDir, setName)
 	if _, err := os.Stat(setDir); err == nil {
@@ -2578,6 +2586,10 @@ func (h *Handler) UploadBootloader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setName = filepath.Base(setName)
+	if !validPathSegment(setName) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid set name"})
+		return
+	}
 
 	setDir := filepath.Join(h.bootDir, setName)
 	if _, err := os.Stat(setDir); os.IsNotExist(err) {
@@ -2653,6 +2665,10 @@ func (h *Handler) DeleteBootloader(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setName = filepath.Base(setName)
+	if !validPathSegment(setName) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid set name"})
+		return
+	}
 
 	filename := r.URL.Query().Get("name")
 
@@ -2674,6 +2690,10 @@ func (h *Handler) DeleteBootloader(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filename = filepath.Base(filename)
+	if !validPathSegment(filename) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid file name"})
+		return
+	}
 	filePath := filepath.Join(h.bootDir, setName, filename)
 	if err := os.Remove(filePath); err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: fmt.Sprintf("Failed to delete file: %v", err)})
@@ -3887,8 +3907,13 @@ func (h *Handler) downloadISO(url, filename, destPath string, opts downloadOptio
 		syncFile.BootParams = img.Cmdline
 	}
 
+<<<<<<< HEAD
 	downloadMgr.Complete(filename)
 	log.Printf("Completed ISO download: %s (%d bytes)", filename, size)
+=======
+	defer downloadMgr.Complete(filename)
+	log.Printf("Completed ISO download: %s (%d bytes)", filename, downloaded)
+>>>>>>> 531d419477e6560f859e4f4b8cf4272808610eaf
 
 	if h.storage != nil {
 		isoFiles := []models.SyncFile{syncFile}
