@@ -1,7 +1,30 @@
 package admin
 
 import (
+<<<<<<< HEAD
 	"archive/tar"
+=======
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/csv"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"text/template"
+	"time"
+
+>>>>>>> 4cdef33729f2fc4fbcf30e220e6b3ee301b5621d
 	"bootimus/bootloaders"
 	"bootimus/internal/autoinstall"
 	"bootimus/internal/bmc"
@@ -13,6 +36,7 @@ import (
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
 	"bootimus/internal/models"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/profiles"
 	"bootimus/internal/smb"
 	"bootimus/internal/storage"
@@ -1303,17 +1327,23 @@ func (h *Handler) DeleteImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := h.storage.GetImage(filename); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Image not found"})
+		return
+	}
+
 	if deleteFile {
-		filePath := filepath.Join(h.isoDir, filename)
-		if err := os.Remove(filePath); err != nil {
+		if filePath, ok := h.imageFilePath(filename); !ok {
+			log.Printf("Not deleting the file of %q: the filename is not a path inside the ISO directory", filename)
+		} else if err := os.Remove(filePath); err != nil {
 			log.Printf("Failed to delete file %s: %v", filePath, err)
 		} else {
 			log.Printf("Deleted ISO file: %s", filename)
 		}
 
-		isoBase := strings.TrimSuffix(filename, filepath.Ext(filename))
-		extractedDir := filepath.Join(h.isoDir, isoBase)
-		if _, err := os.Stat(extractedDir); err == nil {
+		if extractedDir, ok := h.imageBaseDir(filename); !ok {
+			log.Printf("Not deleting the extracted directory of %q: the filename is not a path inside the ISO directory", filename)
+		} else if _, err := os.Stat(extractedDir); err == nil {
 			if err := os.RemoveAll(extractedDir); err != nil {
 				log.Printf("Failed to delete extracted directory %s: %v", extractedDir, err)
 			} else {
@@ -2824,6 +2854,11 @@ func (h *Handler) DownloadTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !tools.ValidName(name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+		return
+	}
+
 	tool, err := h.storage.GetBootTool(name)
 	if err != nil || tool == nil {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Unknown tool"})
@@ -2860,6 +2895,15 @@ func (h *Handler) DeleteTool(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("name")
 	if name == "" {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Tool name required"})
+		return
+	}
+
+	if !tools.ValidName(name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid tool name"})
+		return
+	}
+	if _, err := h.storage.GetBootTool(name); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Tool not found"})
 		return
 	}
 
@@ -2929,6 +2973,19 @@ func (h *Handler) CreateCustomTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !tools.ValidName(req.Name) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Tool name must be a plain name without slashes"})
+		return
+	}
+	if req.KernelPath != "" && !tools.ValidPath(req.KernelPath) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Kernel path must be a relative path inside the tool directory"})
+		return
+	}
+	if req.InitrdPath != "" && !tools.ValidPath(req.InitrdPath) {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Initrd path must be a relative path inside the tool directory"})
+		return
+	}
+
 	if req.BootMethod == "" {
 		req.BootMethod = "kernel"
 	}
@@ -2984,7 +3041,9 @@ func (h *Handler) DeleteCustomTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.toolsManager.Delete(name)
+	if err := h.toolsManager.Delete(name); err != nil {
+		log.Printf("Admin: Files of custom tool %q were not removed: %v", name, err)
+	}
 
 	if err := h.storage.DeleteBootTool(name); err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
@@ -5300,33 +5359,9 @@ func (h *Handler) ExportBackup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="bootimus-backup-%s.tar.gz"`, ts))
 
-	gz := gzip.NewWriter(w)
-	defer gz.Close()
-	tw := tar.NewWriter(gz)
-	defer tw.Close()
-
-	dbHdr := &tar.Header{
-		Name:    dbName,
-		Mode:    0o600,
-		Size:    int64(dbBuf.Len()),
-		ModTime: time.Now(),
-	}
-	if err := tw.WriteHeader(dbHdr); err != nil {
-		log.Printf("Backup export failed writing db header: %v", err)
-		return
-	}
-	if _, err := io.Copy(tw, &dbBuf); err != nil {
-		log.Printf("Backup export failed writing db body: %v", err)
-		return
-	}
-
-	err = writeBackupTree(tw, dataDir, "", backupSkipper(dataDir, h.isoDir, h.bootDir))
-	if err == nil && bootloadersOutsideDefault(dataDir, h.bootDir) {
-		err = writeBackupTree(tw, h.bootDir, storage.BackupBootloadersDir, nil)
-	}
-	if err != nil {
-		log.Printf("Backup export failed mid-stream: %v", err)
-		return
+	if err := writeBackupArchive(w, dbName, dbBuf.Bytes(), dataDir, h.isoDir, h.bootDir); err != nil {
+		log.Printf("Backup export failed mid-stream, aborting the response: %v", err)
+		panic(http.ErrAbortHandler)
 	}
 	log.Printf("Backup exported (%s) — db: %s (%d bytes)", ts, dbName, dbBuf.Len())
 }
@@ -5950,8 +5985,15 @@ func (h *Handler) ListImageFiles(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("ListImageFiles: requested for image: %s", filename)
 
-	baseDir := strings.TrimSuffix(filename, filepath.Ext(filename))
-	bootDir := filepath.Join(h.isoDir, baseDir)
+	if _, err := h.storage.GetImage(filename); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Image not found"})
+		return
+	}
+	bootDir, ok := h.imageBaseDir(filename)
+	if !ok {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid image filename"})
+		return
+	}
 
 	log.Printf("ListImageFiles: boot directory: %s", bootDir)
 
@@ -6031,8 +6073,17 @@ func (h *Handler) DeleteImageFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := h.storage.GetImage(req.Filename); err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Image not found"})
+		return
+	}
+
 	if req.IsIso {
-		isoPath := filepath.Join(h.isoDir, req.Filename)
+		isoPath, ok := h.imageFilePath(req.Filename)
+		if !ok {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid image filename"})
+			return
+		}
 		if _, err := os.Stat(isoPath); err != nil {
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "ISO file not found"})
 			return
@@ -6049,27 +6100,40 @@ func (h *Handler) DeleteImageFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Path != "" && !req.IsDir {
-		bootDir := filepath.Join(h.isoDir, req.BaseDir)
-		filePath := filepath.Join(bootDir, req.Path)
-
-		cleanTarget, err := filepath.Abs(filePath)
-		if err != nil {
-			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid path"})
+	baseName, ok := imageBaseName(req.Filename)
+	if !ok {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid image filename"})
+		return
+	}
+	if req.BaseDir != "" {
+		if requested, ok := pathsafe.Local(req.BaseDir); !ok || requested != baseName {
+			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "base_dir does not match the image"})
 			return
 		}
-		cleanBootDir, _ := filepath.Abs(bootDir)
-		if !strings.HasPrefix(cleanTarget, cleanBootDir) {
+	}
+	bootDir := filepath.Join(h.isoDir, baseName)
+
+	if req.Path != "" && !req.IsDir {
+		relPath, ok := pathsafe.Local(req.Path)
+		if !ok {
 			h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Path outside boot directory"})
 			return
 		}
+		filePath := filepath.Join(bootDir, relPath)
 
-		if _, err := os.Stat(filePath); err != nil {
+		root, err := os.OpenRoot(bootDir)
+		if err != nil {
+			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "File not found"})
+			return
+		}
+		defer root.Close()
+
+		if _, err := root.Lstat(relPath); err != nil {
 			h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "File not found"})
 			return
 		}
 
-		if err := os.Remove(filePath); err != nil {
+		if err := root.Remove(relPath); err != nil {
 			log.Printf("Error deleting file %s: %v", filePath, err)
 			h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: "Failed to delete file"})
 			return
@@ -6080,11 +6144,12 @@ func (h *Handler) DeleteImageFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bootDir := filepath.Join(h.isoDir, req.BaseDir)
-	if _, err := os.Stat(bootDir); err != nil {
+	root, err := os.OpenRoot(bootDir)
+	if err != nil {
 		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Boot directory not found"})
 		return
 	}
+	defer root.Close()
 
 	entries, err := os.ReadDir(bootDir)
 	if err != nil {
@@ -6100,7 +6165,7 @@ func (h *Handler) DeleteImageFile(w http.ResponseWriter, r *http.Request) {
 		}
 
 		entryPath := filepath.Join(bootDir, entry.Name())
-		if err := os.RemoveAll(entryPath); err != nil {
+		if err := root.RemoveAll(entry.Name()); err != nil {
 			log.Printf("Error deleting %s: %v", entryPath, err)
 		} else {
 			log.Printf("Deleted: %s", entryPath)
