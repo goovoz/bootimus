@@ -1,8 +1,13 @@
 # Binaries
+<<<<<<< HEAD
 bootimus
 bootimus-*
 !/ops/watchdog/bootimus-*
 !/ops/i18n/systemd/bootimus-*
+=======
+/bootimus
+/bootimus-*
+>>>>>>> a6e924326353d410139f7f71b9fdf90c6e85d8ab
 !bootloaders/default/bootimus-arm64.efi
 *.exe
 *.dll
