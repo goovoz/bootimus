@@ -436,6 +436,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | Supprime un client |
 | `POST` | `/api/assign-images` | Assigne des images à un client |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Génère le script iPXE qu'un client recevrait (sans effet de bord ; omets `mac` pour le menu anonyme) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | Répond à une requête suivante du menu émulé, comme la vérification d'un mot de passe, sans effet de bord. `POST` transmet les mots de passe dans son corps et demande un administrateur et HTTPS |
 
 #### Images
 
@@ -468,6 +469,27 @@ GET /api/stats
 | `DELETE` | `/api/disk-images/jobs?id=<id>` | Annule un job en attente ou en cours |
 
 Voir le [guide d'imagerie disque](disk-imaging.md) pour le déroulement.
+
+#### Miroirs de paquets
+
+| Méthode | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | Lister les miroirs avec leurs canaux, l'état de synchronisation et l'espace occupé |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Ajouter, modifier ou supprimer un miroir |
+| `GET` | `/api/mirrors/detail?name=<name>` | Un miroir avec ses canaux, instantanés et avertissements |
+| `GET` | `/api/mirrors/presets` | Préréglages issus des profils de distribution |
+| `POST` | `/api/mirrors/plan?name=<name>` | Ce qu'une synchronisation téléchargerait, pour un miroir ou des réglages non enregistrés |
+| `POST` | `/api/mirrors/sync?name=<name>` | Lancer une synchronisation en arrière-plan |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Arrêter une synchronisation en cours |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Paquets qui diffèrent entre deux instantanés |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Déplacer un canal : `{channel, snapshot}`, ou revenir à l'instantané précédent : `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Ajouter ou modifier un canal : `{channel, follow}`, ou en supprimer un (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Supprimer un instantané qu'aucun canal n'utilise |
+| `POST` | `/api/mirrors/prune?name=<name>` | Supprimer les instantanés en trop et les fichiers inutilisés |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Réglages pour une machine |
+| `GET` | `/api/mirrors/export?name=<name>` | Les réglages sous forme de préréglage |
+
+Voir le [guide des miroirs de paquets](package-mirrors.md) pour le déroulement.
 
 #### Téléchargements
 
