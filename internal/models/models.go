@@ -472,6 +472,15 @@ type ImageGroup struct {
 	Parent      *ImageGroup    `gorm:"foreignKey:ParentID" json:"parent,omitempty"`
 	Order       int            `gorm:"default:0" json:"order"`
 	Enabled     bool           `gorm:"default:true" json:"enabled"`
+	MenuEntries StringSlice    `gorm:"type:text" json:"menu_entries,omitempty"`
+	FolderPath  string         `gorm:"index" json:"folder_path,omitempty"`
+}
+
+type MenuLayout struct {
+	Root         *StringSlice
+	Entries      map[uint]StringSlice
+	GroupParents map[uint]*uint
+	ImageGroups  map[string]*uint
 }
 
 type Image struct {
@@ -487,6 +496,7 @@ type Image struct {
 	Public                bool           `gorm:"default:false" json:"public"`
 	BootPasswordRequired  bool           `gorm:"default:false" json:"boot_password_required"`
 	BootMenuExempt        bool           `gorm:"default:false" json:"boot_menu_exempt"`
+	MenuPlaced            bool           `gorm:"default:false" json:"menu_placed,omitempty"`
 	BootPasswordHash      string         `json:"-"`
 	BootPasswordRevision  string         `json:"boot_password_revision,omitempty"`
 	BootPasswordSourceAt  time.Time      `json:"-"`
@@ -628,22 +638,23 @@ type DriverPack struct {
 }
 
 type DistroProfile struct {
-	ID                     uint        `gorm:"primarykey" json:"id"`
-	CreatedAt              time.Time   `json:"created_at"`
-	UpdatedAt              time.Time   `json:"updated_at"`
-	ProfileID              string      `gorm:"uniqueIndex;not null" json:"profile_id"`
-	DisplayName            string      `json:"display_name"`
-	Family                 string      `json:"family"`
-	FilenamePatterns       StringSlice `gorm:"type:text" json:"filename_patterns"`
-	KernelPaths            StringSlice `gorm:"type:text" json:"kernel_paths"`
-	InitrdPaths            StringSlice `gorm:"type:text" json:"initrd_paths"`
-	SquashfsPaths          StringSlice `gorm:"type:text" json:"squashfs_paths"`
-	DefaultBootParams      string      `json:"default_boot_params"`
-	BootParamsWithSquashfs string      `json:"boot_params_with_squashfs,omitempty"`
-	AutoInstallType        string      `json:"auto_install_type,omitempty"`
-	BootMethod             string      `json:"boot_method,omitempty"`
-	Custom                 bool        `gorm:"default:false" json:"custom"`
-	Version                string      `json:"version,omitempty"`
+	ID                     uint                 `gorm:"primarykey" json:"id"`
+	CreatedAt              time.Time            `json:"created_at"`
+	UpdatedAt              time.Time            `json:"updated_at"`
+	ProfileID              string               `gorm:"uniqueIndex;not null" json:"profile_id"`
+	DisplayName            string               `json:"display_name"`
+	Family                 string               `json:"family"`
+	FilenamePatterns       StringSlice          `gorm:"type:text" json:"filename_patterns"`
+	KernelPaths            StringSlice          `gorm:"type:text" json:"kernel_paths"`
+	InitrdPaths            StringSlice          `gorm:"type:text" json:"initrd_paths"`
+	SquashfsPaths          StringSlice          `gorm:"type:text" json:"squashfs_paths"`
+	DefaultBootParams      string               `json:"default_boot_params"`
+	BootParamsWithSquashfs string               `json:"boot_params_with_squashfs,omitempty"`
+	AutoInstallType        string               `json:"auto_install_type,omitempty"`
+	BootMethod             string               `json:"boot_method,omitempty"`
+	PackageMirrors         PackageMirrorPresets `gorm:"type:text" json:"package_mirrors,omitempty"`
+	Custom                 bool                 `gorm:"default:false" json:"custom"`
+	Version                string               `json:"version,omitempty"`
 }
 
 type MenuTheme struct {
@@ -651,15 +662,16 @@ type MenuTheme struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	Title                string    `gorm:"default:Bootimus - Boot Menu" json:"title"`
-	MenuTimeout          int       `gorm:"default:30" json:"menu_timeout"` // seconds, 0 = no timeout (wait forever)
-	DefaultMenuItem      string    `gorm:"default:local" json:"default_menu_item"`
-	LockedMenuLocalBoot  bool      `gorm:"default:false" json:"locked_menu_local_boot"`
-	LockedMenuTimeout    int       `gorm:"default:0" json:"locked_menu_timeout"`
-	BootPasswordRequired bool      `gorm:"default:false" json:"boot_password_required"`
-	BootPasswordHash     string    `json:"-"`
-	BootPasswordRevision string    `json:"boot_password_revision,omitempty"`
-	BootPasswordSourceAt time.Time `json:"-"`
+	Title                string      `gorm:"default:Bootimus - Boot Menu" json:"title"`
+	MenuTimeout          int         `gorm:"default:30" json:"menu_timeout"` // seconds, 0 = no timeout (wait forever)
+	DefaultMenuItem      string      `gorm:"default:local" json:"default_menu_item"`
+	LockedMenuLocalBoot  bool        `gorm:"default:false" json:"locked_menu_local_boot"`
+	LockedMenuTimeout    int         `gorm:"default:0" json:"locked_menu_timeout"`
+	MenuEntries          StringSlice `gorm:"type:text" json:"menu_entries,omitempty"`
+	BootPasswordRequired bool        `gorm:"default:false" json:"boot_password_required"`
+	BootPasswordHash     string      `json:"-"`
+	BootPasswordRevision string      `json:"boot_password_revision,omitempty"`
+	BootPasswordSourceAt time.Time   `json:"-"`
 }
 
 type BootTool struct {

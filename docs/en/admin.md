@@ -440,6 +440,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | Delete client |
 | `POST` | `/api/assign-images` | Assign images to client |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Render the iPXE script a client would receive (no side effects; omit `mac` for the anonymous menu) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | Answer a follow-up request of the emulated menu, such as a password check, without side effects. `POST` carries passwords in its body and needs an administrator and HTTPS |
 | `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Merged activity timeline for one client (boots, installs, disk imaging jobs, proxyDHCP requests and, for administrators, audit entries), newest first. Pass `next_before` back unchanged as the URL-encoded `before` value to page through equal timestamps without skipping events. RFC 3339 timestamps remain accepted as exclusive time bounds. |
 
 #### Images
@@ -473,6 +474,27 @@ GET /api/stats
 | `DELETE` | `/api/disk-images/jobs?id=<id>` | Cancel a pending or running job |
 
 See the [Disk Imaging guide](disk-imaging.md) for the workflow.
+
+#### Package Mirrors
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | List mirrors with their channels, sync state and disk use |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Add, change or remove a mirror |
+| `GET` | `/api/mirrors/detail?name=<name>` | One mirror with its channels, snapshots and warnings |
+| `GET` | `/api/mirrors/presets` | Presets from the distro profiles |
+| `POST` | `/api/mirrors/plan?name=<name>` | What a sync would download, for a mirror or for unsaved settings |
+| `POST` | `/api/mirrors/sync?name=<name>` | Start a sync in the background |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Stop a running sync |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Packages that differ between two snapshots |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Move a channel: `{channel, snapshot}`, or back to its previous snapshot: `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Add or change a channel: `{channel, follow}`, or delete one (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Delete a snapshot no channel uses |
+| `POST` | `/api/mirrors/prune?name=<name>` | Delete surplus snapshots and unused files |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Settings for a machine |
+| `GET` | `/api/mirrors/export?name=<name>` | The settings as a preset |
+
+See the [Package Mirrors guide](package-mirrors.md) for the workflow.
 
 #### Deployment Profiles
 

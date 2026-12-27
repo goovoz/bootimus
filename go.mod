@@ -3,7 +3,11 @@ module bootimus
 go 1.27.1
 
 require (
+<<<<<<< HEAD
 	github.com/GehirnInc/crypt v0.0.0-20230320061759-8cc1b52080c5
+=======
+	github.com/ProtonMail/go-crypto v1.5.2
+>>>>>>> 4ef27bc8ed1177145bcfe98170d9547513b31410
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/creack/pty v1.1.24
 	github.com/device-management-toolkit/go-wsman-messages/v2 v2.50.5
@@ -15,6 +19,7 @@ require (
 	github.com/insomniacslk/dhcp v0.0.0-20260719225207-c76316d4aa82
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/kdomanski/iso9660 v0.4.0
+	github.com/klauspost/compress v1.21.0
 	github.com/pin/tftp/v3 v3.1.0
 	github.com/pquerna/otp v1.5.0
 	github.com/prometheus/client_golang v1.23.2
@@ -22,6 +27,7 @@ require (
 	github.com/shirou/gopsutil/v3 v3.24.5
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
+	github.com/ulikunitz/xz v0.5.18
 	github.com/willscott/go-nfs v0.0.4
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/crypto v0.62.0
@@ -38,6 +44,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect

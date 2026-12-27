@@ -31,6 +31,7 @@ import (
 	"bootimus/internal/extractor"
 	"bootimus/internal/housekeeping"
 	"bootimus/internal/imagescan"
+	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 	"bootimus/internal/pathsafe"
 	"bootimus/internal/profiles"
@@ -82,6 +83,7 @@ type Handler struct {
 	Replica            ReplicaController
 	DiskImaging        *diskimage.Manager
 	Catalogue          *catalogue.Checker
+	Mirrors            *mirror.Manager
 	verifier           *catalogue.Verifier
 }
 
@@ -1105,11 +1107,15 @@ func (h *Handler) UpdateImage(w http.ResponseWriter, r *http.Request) {
 		image.Public = public
 	}
 	if groupID, ok := updates["group_id"]; ok {
+		before := image.GroupID
 		if groupID == nil {
 			image.GroupID = nil
 		} else if gid, ok := groupID.(float64); ok {
 			groupIDUint := uint(gid)
 			image.GroupID = &groupIDUint
+		}
+		if (before == nil) != (image.GroupID == nil) || before != nil && *before != *image.GroupID {
+			image.MenuPlaced = true
 		}
 	}
 	if order, ok := updates["order"].(float64); ok {
@@ -2007,10 +2013,18 @@ func (h *Handler) SaveDistroProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := mirror.ValidatePresets(profile.PackageMirrors); err != nil {
+		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: err.Error()})
+		return
+	}
+
 	existing, err := h.storage.GetDistroProfile(profile.ProfileID)
 	if err == nil {
 		profile.ID = existing.ID
 		profile.CreatedAt = existing.CreatedAt
+		if profile.PackageMirrors == nil {
+			profile.PackageMirrors = existing.PackageMirrors
+		}
 	}
 
 	profile.Custom = true
@@ -3054,6 +3068,8 @@ func (h *Handler) GetServerInfo(w http.ResponseWriter, r *http.Request) {
 	_, pendingErr := storage.PendingRestore(h.dataDir)
 	info := map[string]interface{}{
 		"version":         h.version,
+		"build":           currentBuild(h.version),
+		"database":        databaseEngine(h.storage),
 		"restore_pending": pendingErr == nil,
 		"configuration": map[string]string{
 			"data_directory": h.dataDir,
@@ -4821,8 +4837,9 @@ func (h *Handler) CreateImageGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if group.Name == "" {
-		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Group name is required"})
+	group = models.ImageGroup{Name: group.Name, Description: group.Description, ParentID: group.ParentID, Order: group.Order, Enabled: group.Enabled}
+	if err := h.validateImageGroup(&group, nil); err != nil {
+		h.sendLayoutError(w, err)
 		return
 	}
 
@@ -4853,13 +4870,26 @@ func (h *Handler) UpdateImageGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var group models.ImageGroup
-	if err := json.NewDecoder(r.Body).Decode(&group); err != nil {
+	previous, err := h.storage.GetImageGroup(uint(id))
+	if err != nil {
+		h.sendJSON(w, http.StatusNotFound, Response{Success: false, Error: "Group not found"})
+		return
+	}
+	changes := models.ImageGroup{Name: previous.Name, Description: previous.Description, Order: previous.Order, Enabled: previous.Enabled}
+	if previous.ParentID != nil {
+		parent := *previous.ParentID
+		changes.ParentID = &parent
+	}
+	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		h.sendJSON(w, http.StatusBadRequest, Response{Success: false, Error: "Invalid request body"})
 		return
 	}
-
-	group.ID = uint(id)
+	group := *previous
+	group.Name, group.Description, group.ParentID, group.Order, group.Enabled = changes.Name, changes.Description, changes.ParentID, changes.Order, changes.Enabled
+	if err := h.validateImageGroup(&group, previous); err != nil {
+		h.sendLayoutError(w, err)
+		return
+	}
 
 	if err := h.storage.UpdateImageGroup(uint(id), &group); err != nil {
 		h.sendJSON(w, http.StatusInternalServerError, Response{Success: false, Error: err.Error()})
@@ -5236,7 +5266,7 @@ func (h *Handler) housekeepingView() (*housekeepingView, error) {
 	view := &housekeepingView{Settings: settings, LastReport: housekeeping.ParseReport(settings.LastReport)}
 	settings.LastReport = ""
 	if h.dataDir != "" {
-		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir, h.isoDir, h.bootDir); usageErr != nil {
+		if usage, usageErr := housekeeping.DataDirUsage(h.dataDir, h.usageDirs()...); usageErr != nil {
 			view.UsageError = usageErr.Error()
 		} else {
 			view.Usage = usage
@@ -5862,6 +5892,7 @@ func (h *Handler) UpdateMenuTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	theme := updates.MenuTheme
+	theme.MenuEntries = previous.MenuEntries
 	theme.LockedMenuLocalBoot, theme.LockedMenuTimeout = previous.LockedMenuLocalBoot, previous.LockedMenuTimeout
 	if updates.LockedMenuLocalBoot != nil {
 		theme.LockedMenuLocalBoot = *updates.LockedMenuLocalBoot

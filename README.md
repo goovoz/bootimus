@@ -42,7 +42,8 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Install completion tracking**: Kickstart, preseed, cloud-init and autounattend call back when an install finishes, so each client shows its install state and fires a webhook
 - **BMC power control**: Power clients on, off or restart them over Redfish or Intel AMT, per client or in bulk across a client group
 - **Remote console**: Open an Intel AMT Serial-over-LAN or IPMI console in the browser straight from the client page
-- **Boot menu preview**: See the exact iPXE script any client would receive, without touching its state
+- **Arranged boot menus**: Build submenus, reorder and regroup images and tools, and add headings by dragging or with the keyboard
+- **Boot menu preview**: Use any client's boot menu in an emulator, test boot passwords and read the exact iPXE script, without touching the client's state
 - **PXE Debug page**: Every DHCP request the built-in proxyDHCP sees, with the decision taken, live in the admin UI
 - **Hardware inventory**: Automatic collection of CPU, memory, manufacturer, serial number, and NIC info from PXE clients
 - **JWT authentication**: Secure token-based auth with a dedicated login page, optional TOTP two-factor and lockout after repeated failed logins
@@ -61,6 +62,7 @@ I've used Claude CLI to help with some parts of this project - mostly making the
 - **Modern admin UI**: Sidebar navigation, consistent toolbars, real-time colour-coded logs, REST API with a generated OpenAPI document
 - **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
 - **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
+- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots, updates held back until you release them, and rollback
 - **Prometheus metrics**: `/metrics` on the admin port reports boot attempts, TFTP and HTTP boot requests, proxyDHCP offers, active sessions and client and image counts
 - **Multi-database**: SQLite out of the box, PostgreSQL for production
 - **Docker and bare metal**: Multi-arch images (amd64/arm64) or a single static binary
@@ -160,6 +162,7 @@ $ systemctl start bootimus
 - **[Client Management](docs/en/clients.md)** - MAC-based access control, auto-discovery, next boot
 - **[Multi-Site](docs/en/multi-site.md)** - Read-only branch replicas that mirror a primary
 - **[Disk Imaging](docs/en/disk-imaging.md)** - Capture a client's disk with Clonezilla and deploy it to one client or a whole group
+- **[Package Mirrors](docs/en/package-mirrors.md)** - Local pacman, apt and rpm repositories with snapshots, and updates released when you choose
 - **[App Releases](docs/en/releases.md)** - Version preparation, release checks and prerelease publishing
 - **[Deployment Profiles](docs/en/deployment-profiles.md)** - Profiles that bundle image, auto-install file, SAN target, bootloader set and first-boot action, and rules that enrol new machines into them
 - **[Authentication](docs/en/authentication.md)** - JWT auth, LDAP/Active Directory and OIDC single sign-on setup

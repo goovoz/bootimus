@@ -436,6 +436,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | Client löschen |
 | `POST` | `/api/assign-images` | Images einem Client zuweisen |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Das iPXE-Skript rendern, das ein Client erhalten würde (ohne Nebenwirkungen; `mac` weglassen für das anonyme Menü) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | Eine Folgeanfrage des emulierten Menüs beantworten, etwa eine Passwortprüfung, ohne Nebenwirkungen. `POST` überträgt Passwörter im Body und braucht einen Administrator und HTTPS |
 
 #### Images
 
@@ -468,6 +469,27 @@ GET /api/stats
 | `DELETE` | `/api/disk-images/jobs?id=<id>` | Wartenden oder laufenden Job abbrechen |
 
 Den Ablauf beschreibt der [Disk-Imaging-Leitfaden](disk-imaging.md).
+
+#### Paketspiegel
+
+| Methode | Endpunkt | Beschreibung |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | Spiegel mit Kanälen, Synchronisierungsstatus und Speicherbedarf auflisten |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | Spiegel hinzufügen, ändern oder entfernen |
+| `GET` | `/api/mirrors/detail?name=<name>` | Ein Spiegel mit Kanälen, Snapshots und Warnungen |
+| `GET` | `/api/mirrors/presets` | Vorlagen aus den Distro-Profilen |
+| `POST` | `/api/mirrors/plan?name=<name>` | Was eine Synchronisierung herunterladen würde, für einen Spiegel oder nicht gespeicherte Einstellungen |
+| `POST` | `/api/mirrors/sync?name=<name>` | Synchronisierung im Hintergrund starten |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | Laufende Synchronisierung anhalten |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | Pakete, die sich zwischen zwei Snapshots unterscheiden |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | Kanal umstellen: `{channel, snapshot}`, oder zurück auf den vorherigen Snapshot: `{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | Kanal hinzufügen oder ändern: `{channel, follow}`, oder löschen (`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | Snapshot löschen, den kein Kanal verwendet |
+| `POST` | `/api/mirrors/prune?name=<name>` | Überzählige Snapshots und unbenutzte Dateien löschen |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | Einstellungen für einen Rechner |
+| `GET` | `/api/mirrors/export?name=<name>` | Die Einstellungen als Vorlage |
+
+Den Ablauf beschreibt der [Leitfaden für Paketspiegel](package-mirrors.md).
 
 #### Downloads
 
