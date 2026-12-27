@@ -436,6 +436,7 @@ GET /api/stats
 | `DELETE` | `/api/clients?mac=<MAC>` | 删除客户端 |
 | `POST` | `/api/assign-images` | 为客户端分配镜像 |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | 渲染客户端将收到的 iPXE 脚本(无副作用;省略 `mac` 则为匿名菜单) |
+| `GET` / `POST` | `/api/clients/menu-preview/request` | 应答模拟菜单的后续请求(例如密码校验),无副作用。`POST` 在请求体中携带密码,需要管理员和 HTTPS |
 
 #### Images
 
@@ -468,6 +469,27 @@ GET /api/stats
 | `DELETE` | `/api/disk-images/jobs?id=<id>` | 取消等待中或运行中的任务 |
 
 工作流程请参阅[磁盘镜像指南](disk-imaging.md)。
+
+#### 软件包镜像
+
+| 方法 | 端点 | 说明 |
+|--------|----------|-------------|
+| `GET` | `/api/mirrors` | 列出镜像及其通道、同步状态和磁盘占用 |
+| `POST` / `PUT` / `DELETE` | `/api/mirrors?name=<name>` | 添加、修改或移除镜像 |
+| `GET` | `/api/mirrors/detail?name=<name>` | 单个镜像及其通道、快照和警告 |
+| `GET` | `/api/mirrors/presets` | 来自发行版 Profile 的预设 |
+| `POST` | `/api/mirrors/plan?name=<name>` | 同步将下载的内容,适用于已有镜像或未保存的设置 |
+| `POST` | `/api/mirrors/sync?name=<name>` | 在后台启动同步 |
+| `POST` | `/api/mirrors/sync/cancel?name=<name>` | 停止正在运行的同步 |
+| `GET` | `/api/mirrors/compare?name=<name>&from=<a>&to=<b>` | 两个快照之间有差异的软件包 |
+| `POST` | `/api/mirrors/promote?name=<name>`, `/rollback?name=<name>` | 切换通道:`{channel, snapshot}`,或回到上一个快照:`{channel}` |
+| `POST` / `DELETE` | `/api/mirrors/channels?name=<name>` | 添加或修改通道:`{channel, follow}`,或删除通道(`&channel=`) |
+| `DELETE` | `/api/mirrors/snapshots?name=<name>&id=<id>` | 删除没有通道使用的快照 |
+| `POST` | `/api/mirrors/prune?name=<name>` | 删除多余的快照和未使用的文件 |
+| `GET` | `/api/mirrors/client-config?name=<name>&channel=<channel>` | 供机器使用的设置 |
+| `GET` | `/api/mirrors/export?name=<name>` | 以预设形式导出的设置 |
+
+工作流程请参阅[软件包镜像指南](package-mirrors.md)。
 
 #### Downloads
 
