@@ -564,6 +564,7 @@ preseed 是更早的 debian-installer 路线：Ubuntu 到 20.04 为止用它，D
 | 日期 | 补丁 | 上游实现点 | 说明 |
 |---|---|---|---|
 <!-- 退役记录由 workflow 自动追加 -->
+| 2026-12-28 | `iso-url-no-suffix` | `a0adad51` | 上游在 a0adad51 自行实现同等能力（不再要求 URL 以 .iso 结尾）；补丁由 DSH 手工退役，原归档分支保留。 |
 
 ## Fork 新增端点在「API 参考」页的登记
 
