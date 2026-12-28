@@ -151,6 +151,8 @@ const SOURCE_PATTERNS = {
         [/^Boot method set to (.+)$/, (m, method) => '引导方式已设为 ' + (BOOT_METHOD_ZH[method] || method)],
         [/^Set "(.+?)" (created|deleted)$/,
             (m, name, what) => '引导程序集「' + name + '」已' + (what === 'created' ? '创建' : '删除')],
+        // 启动菜单预览的默认项倒计时「Boot from Local Disk (30)」：数字每秒在变，整句查表不命中。
+        [/^Boot from Local Disk [(]([0-9]+)[)]$/, (m, n) => '从本地磁盘启动（' + n + '）'],
         // 上传 / 下载
         [/^Uploaded: (.+)$/, (m, f) => '已上传：' + f],
         [/^Downloading (.+?) [–-] progress is shown in the downloads list$/,
