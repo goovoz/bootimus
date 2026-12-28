@@ -6,7 +6,10 @@
 
 两类输出：
   missing  源码里有、翻译表没有 —— 必须补
-  stale    翻译表里有、源码里再也找不到 —— 上游可能改了原文，需要跟着改
+  stale    翻译表里有、生产源码与代码内嵌数据里都找不到 —— 只有确认原文已消失的才该清理。
+           动态文案（Go 拼的服务端提示、变量标签、发行版/工具目录）不在 app.js 里字面出现，
+           但仍是运行时原文，必须继续算「在用」。上游把界面拆成多个 JS 模块以后只看三份文件
+           会把这部分误报成失效，所以新鲜度检查扫全部生产源码与数据（不含测试/文档/运维脚本）。
 
 用法：
   python3 ops/i18n/audit.py            # 报告，有 missing 时退出码 1
@@ -31,6 +34,12 @@ INDEX = ROOT / 'web/static/index.html'
 FORK_UI = ROOT / 'web/static/fork-ui.js'
 GEN_GO = ROOT / 'internal/autoinstall/generate.go'
 MODELS_GO = ROOT / 'internal/models/models.go'
+
+# DOM 实测在用清单（dev-only 静态审计看不到的运行时文案；文件缺失时为空）。
+DOM_VERIFIED_FILE = Path(__file__).resolve().parent / 'dom-verified.json'
+_RUNTIME_VERIFIED = set()
+if DOM_VERIFIED_FILE.exists():
+    _RUNTIME_VERIFIED = set(json.loads(DOM_VERIFIED_FILE.read_text(encoding='utf-8')).get('keys', []))
 
 # 过滤规则放 audit-rules.json，与 audit-dom.js 共用一份。
 # 以前两边各写一份，加白名单时只改了一边 —— LVM/ZFS/AlmaLinux 这些在静态侧排除了，
@@ -159,6 +168,37 @@ def is_candidate(text):
     return True
 
 
+# stale 新鲜度检查的生产语料：前端模块、Go 源码、模板与内嵌 JSON 配置。
+# 测试里的示例、文档、运维脚本以及生成的 i18n.js / 词表自身都不算「界面会显示原文」。
+_STALE_SKIP_PREFIXES = ('docs', 'website', 'ops', '.github', '.git', 'ui-tests', 'node_modules')
+_STALE_EXTENSIONS = ('.go', '.json', '.tmpl', '.js', '.html', '.yaml', '.yml', '.sh', '.md', '.txt', '.cfg')
+_STALE_MAX_FILE_BYTES = 1_500_000
+
+
+def production_source_text(root=None):
+    root = Path(root) if root is not None else ROOT
+    chunks = []
+    for path in root.rglob('*'):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith(_STALE_SKIP_PREFIXES):
+            continue
+        if rel in ('web/static/i18n.js', 'ops/i18n/zh.json'):
+            continue
+        if rel.endswith('_test.go') or rel.endswith('_test.py') or '/testdata/' in rel:
+            continue
+        if not rel.endswith(_STALE_EXTENSIONS):
+            continue
+        try:
+            if path.stat().st_size > _STALE_MAX_FILE_BYTES:
+                continue
+            chunks.append(path.read_text(encoding='utf-8'))
+        except (OSError, UnicodeError):
+            continue
+    return chr(10).join(chunks)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', action='store_true')
@@ -192,19 +232,20 @@ def main():
     missing.sort()
     fragmented.sort()
 
-    # stale：翻译表里有、源码里完全找不到的。动态文本本来就不在源码里，
-    # 所以这里只对「像静态文案的 key」做判断，避免一片红。
-    src_all = ''
-    for p in (APP_JS, FORK_UI, INDEX):
-        if p.exists():
-            src_all += p.read_text(encoding='utf-8')
-    # 枚举值不算 stale：它们本来就不在 web/static 里
-    src_all += '\n'.join(enums)
+    # stale：翻译表里有，但界面静态扫描、生产源码/内嵌数据和 DOM 实测里都找不到的。
+    # 仍然只对「像静态文案的 key」做判断，纯技术标识/变量模板不参与。
+    # 原文可能出现在 app.js / fork-ui.js / index.html 之外：后端 Go 提示、模板字段标签、
+    # 发行版目录与工具目录都是动态渲染的真实文案。用生产语料判断，避免把在用的译文误报失效。
+    src_all = production_source_text()
     stale = []
     for k in zh:
         if not is_candidate(k):
             continue
-        if k not in src_all:
+        # found 是已解码实体/去掉行内标签后的界面原文（如 Save &amp; Re-patch → Save & Re-patch，
+        # 可排序表头拼出的 sr-only 文本）；静态扫描已经看到的当然不算失效。
+        if k in _RUNTIME_VERIFIED:
+            continue
+        if k not in found and k not in src_all:
             stale.append(k)
 
     report = {
@@ -229,7 +270,7 @@ def main():
             print('  被标签切碎 %d 条（要按片段配词条，不能当整句）:' % len(fragmented))
             for t in fragmented:
                 print('    ~ %s' % t)
-        print('  失效 %d 条（源码里找不到，可能上游改了原文）' % len(stale))
+        print('  失效 %d 条（生产源码与数据里都找不到，原文可能已改或界面已移除）' % len(stale))
         for t in stale[:30]:
             print('    ~ %s' % t)
         if len(stale) > 30:

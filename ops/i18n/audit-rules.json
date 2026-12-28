@@ -162,8 +162,13 @@
     "日本語",
     "简体中文",
     "繁體中文",
-    "한국어"
+    "한국어",
+    "TrueNAS SCALE",
+    "truenas-scale",
+    "secureboot-official-snp",
+    "Enter",
+    "Esc"
   ],
-  "noise": "^(\\$\\{|&[a-zA-Z]+;|https?://|/|=|--|#|[A-Z_]{4,}$|\\s*$|\\s*[.,;:]\\s|\\d+%\\s*-\\s*|v\\.\\.\\.$|🚀|[A-Za-z0-9.-]+\\.(com|org|io|net)(/|$)|\\d+(\\.\\d+)?\\s*(B|KB|MB|GB|TB)$|\\d+s$|[a-z0-9._-]+(\\s*,\\s*[a-z0-9._-]+)+$|[a-z][a-z0-9._-]*=|[A-Za-z0-9._-]+\\.(efi|kpxe|ipxe|json|usb|img|iso|bin|zip|gz)$|v\\d+\\.\\d+|[a-z]+\\s+\\d+(\\.\\d+)+$)",
+  "noise": "^(\\$\\{|&[a-zA-Z]+;|https?://|/|=|--|#|[A-Z_]{4,}$|\\s*$|\\s*[.,;:]\\s|\\d+%\\s*-\\s*|v\\.\\.\\.$|🚀|[A-Za-z0-9.-]+\\.(com|org|io|net)(/|$)|\\d+(\\.\\d+)?\\s*(B|KB|MB|GB|TB)(?:\\s*/\\s*\\d+(?:\\.\\d+)?\\s*(?:B|KB|MB|GB|TB))?$|\\d+s$|[a-z0-9._-]+(\\s*,\\s*[a-z0-9._-]+)+$|[a-z][a-z0-9._-]*=|[A-Za-z0-9._-]+\\.(efi|kpxe|ipxe|json|usb|img|iso|bin|zip|gz)$|v\\d+\\.\\d+|[a-z]+\\s+\\d+(\\.\\d+)+$)",
   "cjk": "[\\u4e00-\\u9fa5\\u3000-\\u303f\\uff01-\\uff60]"
 }

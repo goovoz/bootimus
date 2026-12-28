@@ -28,6 +28,7 @@ return `<span class="badge ${cls}">${escapeHtml(state)}</span>`;   // ready / pe
 python3 ops/i18n/audit.py              # 第 1+2 层，秒级，缺什么直接列出来
 bash ops/i18n/autofix.sh              # 第 1 层缺失 → 翻译 → 复查 → 提交（要走 LLM）
 bash ops/i18n/autofix-dom.sh --dry-run # 第 3 层：起临时实例 + Playwright 扫全部 tab，只报告不入队
+# 缺 ui-tests/node_modules 时先在 ui-tests/ 里执行 npm ci --ignore-scripts；浏览器缓存在 ~/.cache/ms-playwright
 bash ops/i18n/autofix-dom.sh          # 第 3 层：扫出来交给 DSH（入队 i18n-gap）
 bash ops/i18n/rebuild.sh              # zh.json 改完必须重建 web/static/i18n.js
 ```
@@ -36,7 +37,10 @@ bash ops/i18n/rebuild.sh              # zh.json 改完必须重建 web/static/i1
 
 ## 加词条的规矩
 
-- `ops/i18n/zh.json` **只增不覆盖**：老 key 就算暂时扫不到也别删（`stale` 只提示，不自动清理）。
+- `ops/i18n/zh.json` **只增不覆盖在用的译文**：老 key 就算暂时扫不到也别直接删，先确认它是否仍在真实界面里出现。
+- 原文变了或界面删了：只有生产源码/内嵌数据和真实 DOM 都确认不再出现的词条，才移到 `ops/i18n/zh-retired.json` 归档（不是丢弃，恢复时搬回来即可）；`zh.json` 继续是唯一被 `rebuild.sh` 读取的活动词表。
+- `ops/i18n/dom-verified.json` 是 DOM 实测仍在显示的运行时词条（后端拼的 API 说明、状态句等）。`audit.py` 的静态 `stale` 检查会同时扫全部生产 Go/JS/模板/JSON 数据，并豁免这份实测清单；不要把手写猜测加进去，只有 `autofix-dom.sh --dry-run` 真实扫到英文才登记。对应功能删除时，从清单与词表一起清理。
+- 上游把新 UI 拆成 `jobs-i18n.js` / `mirrors-i18n.js` / `about.js` 等模块后，静态扫描仍只找 `app.js` / `fork-ui.js` / `index.html` 的字面量；新 UI 没翻到的运行期文本靠下面的 DOM 审计兜底，别拿静态报告代替真实渲染。
 - 值是按小写原文配的：徽章里的 `READY` 只是 CSS `text-transform`，DOM 文本是 `ready`。
 - `deploy`/`Deploy` 是两个不同 key（作业列的值 vs 按钮文案），别合并。
 - 原生 `confirm()/alert()` 走 `apply_engine_extras.py` 的 `NATIVE_TEXT_PATTERNS`（浏览器自己画的框，DOM 扫描摸不到）。
