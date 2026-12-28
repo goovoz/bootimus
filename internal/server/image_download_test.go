@@ -238,7 +238,9 @@ func TestRestartDuringADownload(t *testing.T) {
 	e.waitProgress(t, "demo.iso", func(view progressView) bool { return view.DownloadedBytes > 0 })
 	e.restart(t)
 	e.requireOffered(t, "after the restart")
-	e.requireFiles(t)
+	// [bootimus-fork L1] fork-patch: download-resume —— 中断留下的半成品是下次续传的起点，
+	// 不是可供启动的镜像（上面 requireOffered 仍为空），所以只检查文件在这里被保留。
+	e.requireFiles(t, "demo.iso.part", "demo.iso.part.json")
 	if view := e.progress(t, "demo.iso"); view.State != "interrupted" || view.Status != "error" {
 		t.Fatalf("progress after the restart = %+v", view)
 	}
@@ -250,6 +252,7 @@ func TestRestartDuringADownload(t *testing.T) {
 		t.Fatalf("progress = %+v", view)
 	}
 	e.requireOffered(t, "after the retry", "demo.iso")
+	e.requireFiles(t, "demo.iso")
 }
 
 func TestCrashDuringADownloadLeavesNoFiles(t *testing.T) {
@@ -303,7 +306,9 @@ func TestShortDownloadFails(t *testing.T) {
 	if view := e.waitProgress(t, "short.iso", finished); view.Status != "error" || !strings.Contains(view.Error, "incomplete") {
 		t.Fatalf("progress = %+v", view)
 	}
-	e.requireFiles(t)
+	// [bootimus-fork L1] fork-patch: download-resume —— 截断响应的字节留在 .part 里供续传，
+	// 不会登记成镜像半个文件。
+	e.requireFiles(t, "short.iso.part", "short.iso.part.json")
 	e.requireOffered(t, "after a short download")
 }
 
@@ -374,7 +379,9 @@ func TestDownloadsWaitTheirTurnAndCanBeCancelled(t *testing.T) {
 			t.Errorf("%s = %+v", name, view)
 		}
 	}
-	e.requireFiles(t, "b.iso", "c.iso")
+	// [bootimus-fork L1] fork-patch: download-resume —— 取消的 a.iso 保留半成品待重试；
+	// 只有完整下载的 b.iso / c.iso 出现在镜像库。
+	e.requireFiles(t, "a.iso.part", "a.iso.part.json", "b.iso", "c.iso")
 	e.requireOffered(t, "after the queue", "b.iso", "c.iso")
 
 	e.server.audit.wait()
@@ -392,7 +399,7 @@ func TestDownloadsWaitTheirTurnAndCanBeCancelled(t *testing.T) {
 	if code := e.call(t, "operator", http.MethodPost, "/api/jobs/clear", nil, nil); code != http.StatusOK || len(e.jobs(t)) != 0 {
 		t.Errorf("clear answered %d", code)
 	}
-	e.requireFiles(t, "b.iso", "c.iso")
+	e.requireFiles(t, "a.iso.part", "a.iso.part.json", "b.iso", "c.iso")
 }
 
 func TestViewersSeeJobsWithoutSecretsAndCannotChangeThem(t *testing.T) {
