@@ -150,9 +150,14 @@ jobs:
 
           RESULT=$(sed -n 's/^RESULT=//p' /tmp/detect.txt | head -1)
           REASON=$(sed -n 's/^REASON=//p' /tmp/detect.txt | head -1)
+          # 行为探测器在补丁退役后仍会一直是 IMPLEMENTED（上游的能力不会消失）。
+          # 退役是一次性动作：清单已标 retired 时必须改走重放，否则每次上游新提交都会
+          # 重演「摘掉一组已经不存在的提交」，在第一个碰 go.mod 的补丁上撞冲突。
+          RETIRED=$(python3 -c 'import json; print(next((p.get("status") for p in json.load(open(".github/fork-patches.json"))["patches"] if p.get("id")=="iso-url-no-suffix"), "unknown"))')
           {
             echo "result=${RESULT:-UNKNOWN}"
             echo "reason=${REASON}"
+            echo "retired=${RETIRED:-unknown}"
             echo "patches=${patches}"
             echo "i18n_result=$(sed -n 's/^RESULT=//p' /tmp/detect-i18n.txt | head -1)"
             echo "i18n_reason=$(sed -n 's/^REASON=//p' /tmp/detect-i18n.txt | head -1)"
@@ -206,9 +211,10 @@ jobs:
           echo "补丁 iso-catalog-resolve 未自动退役，请人工确认覆盖范围后再移除。"
 
 
-      - name: 上游已实现 → 退役补丁
+      - name: 上游已实现 → 退役补丁（仅首次）
         id: retire
-        if: steps.inspect.outputs.result == 'IMPLEMENTED'
+        # 幂等：清单已 retired 时跳过归档/摘除，由下面的 keep 步骤把其余补丁重放到新上游。
+        if: steps.inspect.outputs.result == 'IMPLEMENTED' && steps.inspect.outputs.retired != 'retired'
         run: |
           set -euo pipefail
           UP="${{ steps.gate.outputs.sha }}"
@@ -264,10 +270,11 @@ jobs:
           echo "判定依据：${{ steps.inspect.outputs.reason }}"
           exit 1
 
-      - name: 上游未实现 → 重放补丁
+      - name: 上游未实现或补丁已退役 → 重放其余补丁
         id: keep
-        # UNKNOWN 不再走到这里（上面有专门的停手步骤）：判定不清时宁可不动
-        if: steps.inspect.outputs.result == 'NEEDED' || steps.inspect.outputs.result == 'SUSPECT'
+        # UNKNOWN 不再走到这里（上面有专门的停手步骤）：判定不清时宁可不动。
+        # IMPLEMENTED + 已退役：能力早已让位给上游，main 上只剩其余补丁与元数据，正常 rebase。
+        if: steps.inspect.outputs.result == 'NEEDED' || steps.inspect.outputs.result == 'SUSPECT' || (steps.inspect.outputs.result == 'IMPLEMENTED' && steps.inspect.outputs.retired == 'retired')
         run: |
           set -uo pipefail
           UP="${{ steps.gate.outputs.sha }}"
@@ -401,14 +408,18 @@ jobs:
               echo "| 本地补丁提交数 | ${{ steps.inspect.outputs.patches }} |"
               echo "| 补丁判定 | **${{ steps.inspect.outputs.result }}** |"
               echo "| 判定依据 | ${{ steps.inspect.outputs.reason }} |"
-              if [ "${{ steps.inspect.outputs.result }}" = "IMPLEMENTED" ]; then
+              if [ "${{ steps.inspect.outputs.result }}" = "IMPLEMENTED" ] && [ "${{ steps.inspect.outputs.retired }}" != "retired" ]; then
                 echo "| 采取动作 | 上游已实现，补丁已退役（其余补丁已重放） |"
-              elif [ "${{ steps.inspect.outputs.result }}" != "NEEDED" ] && [ "${{ steps.inspect.outputs.result }}" != "SUSPECT" ]; then
+              elif [ "${{ steps.inspect.outputs.result }}" != "NEEDED" ] && [ "${{ steps.inspect.outputs.result }}" != "SUSPECT" ] && [ "${{ steps.inspect.outputs.result }}" != "IMPLEMENTED" ]; then
                 echo "| 采取动作 | **判定失败（${{ steps.inspect.outputs.result }}），已停手** |"
               elif [ "${{ steps.keep.outputs.conflict }}" = "true" ]; then
                 echo "| 采取动作 | **冲突待人工**（分支 \`${{ steps.keep.outputs.conflict_branch }}\`） |"
               else
-                echo "| 采取动作 | 补丁已重放到新上游 |"
+                if [ "${{ steps.inspect.outputs.retired }}" = "retired" ]; then
+                  echo "| 采取动作 | iso-url-no-suffix 早已退役，其余补丁已重放到新上游 |"
+                else
+                  echo "| 采取动作 | 补丁已重放到新上游 |"
+                fi
               fi
             fi
             echo ""
