@@ -43,7 +43,7 @@ Auf dem Primary ändert sich nichts, außer dass du für jede Replik ein Token a
 
 Verwende für den Primary eine `https`-Adresse. Über unverschlüsseltes HTTP lassen sich das Token und alle synchronisierten Daten im Netz mitlesen; die Replik schreibt dann beim Start eine Warnung ins Log.
 
-Liefere die Admin-Oberfläche des Primary über HTTPS aus (`--admin-tls`, siehe den [Deployment-Leitfaden](deployment.md#admin-oberfläche-absichern)), damit das Token nicht im Klartext übertragen wird.
+Liefere die Admin-Oberfläche des Primary über HTTPS aus (`--admin-tls`, siehe den [Deployment-Leitfaden](deployment.md#admin-oberfläche-absichern)). Eine Replik nimmt Boot-Passwort-Verifier nur über HTTPS mit normaler Zertifikatsprüfung an; installiere ein Zertifikat, dem der Replik-Host vertraut. Jede Replik braucht außerdem einen eigenen HTTPS-Listener für die Admin-Oberfläche mit einem Zertifikat, dem ihre Boot-Clients vertrauen, weil diese ihre Passwörter an diese Replik senden.
 
 ## Eine Replik einrichten
 
@@ -89,6 +89,10 @@ Aktiviere `--proxy-dhcp` auf der Replik, wenn die Zweigstelle keinen PXE-fähige
 
 Zeilen, die auf dem Primary verschwinden, werden von der Replik entfernt, mit einer Ausnahme: Clients, die in der Zweigstelle entdeckt und auf dem Primary nie zu statischen Clients gemacht wurden, bleiben unangetastet. Next-Boot-Aktionen werden bewusst nicht gespiegelt, weil eine in der Zweigstelle verbrauchte Einmal-Aktion sonst bei der nächsten Synchronisation erneut angewendet würde.
 
+Mit einem Admin-Token werden die Verifier der Boot-Passwörter über einen eigenen HTTPS-Endpunkt synchronisiert. Die gewöhnlichen Image- und Theme-APIs geben sie nie zurück. Jeder Verifier muss zur Richtlinien-Revision und zum Änderungszeitpunkt des zugehörigen Images oder Themes passen, bevor die Replik eines der beiden Felder speichert. Passwortwechsel und -entfernung erreichen eine Zweigstelle bei ihrer nächsten erfolgreichen Synchronisation. Ist der Primary ganz nicht erreichbar, behält die Replik ihren zuletzt synchronisierten Schutz. Sieht sie eine neuere geschützte Richtlinie, kann aber keinen passenden Verifier abrufen, blockiert sie diesen Boot bis zur nächsten erfolgreichen Synchronisation. Ein nicht erreichbarer, widersprüchlicher oder nicht unterstützter Feed wird als fehlgeschlagene Synchronisation gemeldet. Ältere Primaries ohne den Verifier-Endpunkt können einer aktualisierten Replik keine geschützten Boots liefern; ältere Repliken verweigern wie bisher im Zweifel den Start und müssen aktualisiert werden, um sie zu entsperren.
+
+Datenbank-Backups und Snapshots einer Replik enthalten dieselben Passwort-Verifier wie der Primary. Beschränke den Zugriff darauf entsprechend.
+
 ## ISOs lokal oder vom Primary ausliefern
 
 Mit `sync_isos: true` (dem Standard) lädt die Replik jedes aktivierte ISO vom Primary herunter, extrahiert Kernel und Initrds lokal und bedient Clients von ihrer eigenen Festplatte. Die erste Synchronisation einer großen Bibliothek dauert eine Weile; die Replik liefert in der Zwischenzeit weiter die Images aus, die sie schon hat, und spätere Synchronisationen übertragen nur Dateien, deren Größe sich geändert hat.
@@ -106,7 +110,7 @@ Schlägt ein Download fehl, fällt das betreffende Image bis zur nächsten erfol
 
 ## Wenn der Primary nicht erreichbar ist
 
-Die Replik liefert weiter ihren letzten guten Zustand aus. Die Synchronisation wird als fehlgeschlagen markiert, das Banner zeigt den Fehler, und spätere Arten in diesem Lauf werden übersprungen statt halb angewendet. Bei einem fehlgeschlagenen Lauf wird lokal nichts gelöscht. Die Synchronisation läuft automatisch weiter, sobald der Primary wieder antwortet.
+Die Replik liefert weiter ihren letzten guten Zustand aus, solange der Primary nicht erreichbar ist. Die Synchronisation wird als fehlgeschlagen markiert, und das Banner zeigt den Fehler. Eine neu beobachtete geschützte Revision ohne gültigen Verifier wird blockiert. Schlägt die Image-Synchronisation fehl, werden auch Menü-Aktualisierungen zurückgestellt, sodass ein fehlgeschlagener Wechsel vom globalen zum Image-Schutz das Image nicht offenlegen kann. Das Entfernen eines Passworts wartet auf den passenden Verifier. Änderungen, die während eines WAN-Ausfalls auf dem Primary vorgenommen werden, wirken in einer Zweigstelle erst nach einer erfolgreichen Synchronisation. Die Synchronisation läuft automatisch weiter, sobald der Primary wieder antwortet.
 
 ## Überwachung
 
@@ -125,4 +129,4 @@ curl -X POST -H "Authorization: Bearer $TOKEN" https://branch:8081/api/replica/s
 curl -H "Authorization: Bearer $TOKEN" https://hq:8081/api/sync/manifest
 ```
 
-Der Primary stellt für Repliken `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` und `GET /api/sync/asset?kind=iso|tool|file` bereit; alle drei akzeptieren Token mit Read-Scope.
+Der Primary stellt für Repliken `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` und `GET /api/sync/asset?kind=iso|tool|file` bereit; alle drei akzeptieren Token mit Read-Scope. `GET /api/sync/boot-verifiers` braucht ein Token mit Admin-Scope und HTTPS. Die Antwort enthält Passwort-Verifier und muss als sensibel behandelt werden; sie ist mit `Cache-Control: no-store` gekennzeichnet.

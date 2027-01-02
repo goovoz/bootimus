@@ -187,7 +187,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
     "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
-# NB The `filename` parameter is optional. When not given, its derived from the `url` parameter.
+# The `filename` parameter is optional. Without it, the name comes from the `url` parameter.
 
 # Monitor progress
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso

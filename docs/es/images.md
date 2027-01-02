@@ -8,6 +8,8 @@ Guía completa para gestionar imágenes ISO, extraer archivos de arranque y mane
 - [Sumas de verificación y avisos de actualización](#sumas-de-verificación-y-avisos-de-actualización)
 - [Imágenes de kernel unificadas (UKI)](#imágenes-de-kernel-unificadas-uki)
 - [OpenBSD y NetBSD](#openbsd-y-netbsd)
+- [Omarchy](#omarchy)
+- [Paquetes de drivers de Windows](#paquetes-de-drivers-de-windows)
 - [Medios WinPE y de rescate](#medios-winpe-y-de-rescate)
 - [Script de arranque personalizado](#script-de-arranque-personalizado)
 - [Extracción de kernel](#extracción-de-kernel)
@@ -54,9 +56,12 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
 ```
+
+**NB** El parámetro `filename` es opcional. Si no se indica, se deduce del parámetro `url`.
 
 **Monitorizar progreso**:
 ```bash
@@ -154,6 +159,12 @@ Si copias ISOs manualmente al directorio de datos (incluyendo subdirectorios):
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
+### Imágenes que esperan su ISO
+
+Después de [importar una configuración](deployment.md#las-iso-en-un-servidor-nuevo), puede haber imágenes que existan antes que su ISO. La página **Images** las lista encima de la tabla con un botón **Descargar**, la ruta a la que copiar el archivo y **Preparar todas**. No aparecen en el menú de arranque hasta que están listas, y un escaneo las conserva.
+
+Bootimus recuerda la dirección de cada ISO que descarga. Introdúcela o cámbiala en **Dirección de descarga**, en las propiedades de la imagen; antes de guardarla se eliminan los nombres de usuario, las contraseñas y todo lo que vaya después de un `?`.
+
 ## Imágenes de kernel unificadas (UKI)
 
 Una imagen de kernel unificada (UKI) es un único ejecutable EFI que agrupa un kernel Linux, su initrd y su línea de comandos del kernel. Bootimus arranca las UKI directamente, sin extracción.
@@ -191,6 +202,29 @@ OpenBSD y NetBSD no arrancan con un kernel e initrd al estilo Linux. Cada uno tr
 - El `pxeboot_ia32.bin` de NetBSD realiza su propio intercambio DHCP tras cargarse y lee el campo `filename` de DHCP para decidir entre NFS y TFTP. Sin un prefijo `tftp:` ahí, usa NFS por defecto, que Bootimus no proporciona para este fin. Si el cargador informa de que no puede abrir `boot.cfg` o el kernel, escribe `boot tftp:bsd/<image>/netbsd-INSTALL.gz` en su prompt, o da a los clientes NetBSD `filename "tftp:boot.cfg";` en tu servidor DHCP. Los cargadores de OpenBSD siempre usan TFTP y no necesitan este paso.
 - La asociación por cliente se basa en la dirección IP, así que dos clientes detrás de la misma dirección NAT que arranquen imágenes BSD distintas en 15 minutos recibirían la misma configuración.
 - La autoinstalación de los instaladores BSD todavía no está conectada. Los instaladores pueden obtener igualmente los sets del árbol de la ISO extraído por HTTP.
+
+## Omarchy
+
+El instalador de Omarchy lee sus paquetes directamente de la ISO, así que Bootimus conecta la ISO completa a la máquina por la red (NBD) en lugar de copiarla en la memoria. Descárgala con **Get Images**, o súbela y extráela. Lo demás ya está configurado.
+
+- La máquina debe poder acceder al puerto 10809 del servidor. En Docker, publícalo con `-p 10809:10809/tcp`.
+- Deja `--nbd-enabled` activado y `--nbd-port` en 10809. El instalador no puede usar otro puerto.
+- Secure Boot debe estar desactivado, porque el kernel de Omarchy no está firmado por Microsoft.
+- En una réplica, la ISO debe estar guardada en la propia réplica.
+
+Omarchy solo prueba este método en máquinas BIOS. Arrancarlo en UEFI con Bootimus es nuevo, así que [cuéntanos](https://github.com/garybowers/bootimus/issues) qué tal va.
+
+## Paquetes de drivers de Windows
+
+Abre una imagen de Windows y selecciona **Drivers**. Sube paquetes ZIP que contengan los archivos INF y todos sus archivos auxiliares, manteniendo la estructura de directorios del fabricante. Cada ZIP puede ocupar hasta 500 MiB, con un máximo de 10.000 entradas y 1 GiB de datos descomprimidos. Bootimus comprueba el archivo, pero es Windows quien decide si los drivers corresponden al hardware y cumplen sus requisitos de firma.
+
+No se puede subir dos veces el mismo ZIP a una imagen, ni siquiera con otro nombre de archivo. Otras imágenes pueden usar el mismo paquete. Quita de la lista los duplicados que ya haya y después aplica los cambios.
+
+Selecciona **Apply changes** después de añadir o quitar paquetes. Subir o quitar un paquete no cambia por sí solo la imagen de arranque. La pestaña muestra el estado pendiente, aplicando, aplicado o fallido, incluidos los fallos tras un reinicio del servidor. El estado también está disponible en `GET /api/drivers/status?imageId=...`; `POST /api/drivers/rebuild?imageId=...` devuelve HTTP 202 cuando se acepta una reconstrucción.
+
+Para aplicar drivers hacen falta un `sources/boot.wim` extraído y `wimtools` en el servidor. Bootimus reconstruye a partir de su copia de seguridad del WIM original, mantiene los paquetes en subdirectorios separados bajo `X:\drivers` y sustituye el WIM activo solo si la reconstrucción tiene éxito. Al quitar el último paquete se restaura el contenido original. Los scripts de arranque SMB existentes se vuelven a aplicar. Si una imagen antigua no tiene copia de seguridad original, vuelve a extraerla antes de cambiar los drivers que tiene aplicados.
+
+Para que los drivers se carguen automáticamente, configura SMB de Windows y usa **Parchear SMB**. El script de arranque carga los drivers antes de conectarse al share de instalación y pasa el mismo directorio a Windows Setup. Un medio WinPE personalizado necesita su propio script de carga de drivers; este flujo de gestión de drivers no admite diseños sin `sources/boot.wim`.
 
 ## Medios WinPE y de rescate
 
@@ -573,6 +607,7 @@ Las versiones de Bootimus anteriores a la v0.1.62 también daban a los perfiles 
 | Distribución | Extracción de kernel | Netboot | Notas |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  Sí |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Sí |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  Sí |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  Sí |  N/A | `/isolinux/vmlinuz` |
 | **Debian (installer)** |  Sí |  Sí | `/install/vmlinuz` + netboot |

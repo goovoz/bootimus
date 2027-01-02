@@ -63,7 +63,7 @@ Bootimus ne communique pas avec Omni : ces états montrent seulement ce que Boot
 
 ### Avec un mot de passe du menu de démarrage
 
-Les machines choisies et les nœuds de tes propres clusters démarrent leur image même quand le [menu de démarrage est verrouillé](../en/boot-passwords.md). Une fois Talos installé, elles reçoivent le menu verrouillé lors d'un démarrage réseau, comme toute autre machine. Pour qu'elles passent à leur propre disque sans personne sur place, active **Default to local disk on the locked menu** et règle un délai, ou fais du disque le premier périphérique de démarrage.
+Les machines choisies et les nœuds de tes propres clusters démarrent leur image même quand le [menu de démarrage est verrouillé](boot-passwords.md). Une fois Talos installé, elles reçoivent le menu verrouillé lors d'un démarrage réseau, comme toute autre machine. Pour qu'elles passent à leur propre disque sans personne sur place, active **Disque local par défaut dans le menu verrouillé** et règle un délai, ou fais du disque le premier périphérique de démarrage.
 
 ### Si une machine redémarre trop tôt
 
@@ -94,7 +94,7 @@ Si un lien fuite, remplace le jeton d'adhésion dans Omni, puis mets l'image à 
 
 - Les images Secure Boot.
 - L'API d'Omni. Bootimus ne peut pas lister tes images Omni ni montrer l'état d'une machine dans Omni.
-- Choisir des machines par des règles d'enrôlement, et les commandes en ligne de commande.
+- Choisir des machines par des [règles d'inscription](deployment-profiles.md), et les commandes en ligne de commande.
 
 ## Tes propres clusters
 

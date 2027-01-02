@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -520,6 +521,10 @@ Antes de capturar paquetes, abre **PXE Debug** en la barra lateral del panel adm
 Cada fila muestra además la dirección de origen, el relay (`giaddr`) cuando un relay DHCP reenvió la petición, la arquitectura del cliente, la vendor class en bruto, si se omitió la opción 43 para ese cliente y si se detectó la fase de firmware de Raspberry Pi. Los clientes descubiertos se emparejan con sus nombres. **Start Live** refresca la tabla cada dos segundos; **Clear** vacía el historial. Los mismos datos están disponibles en `GET /api/proxydhcp/events`.
 
 Si un cliente nunca aparece en esta página, sus broadcasts no están llegando a Bootimus: revisa la interfaz a la que está vinculado (`--bind-interface`), las VLAN y la configuración del relay DHCP. Si aparece con una respuesta pero sigue sin arrancar, el firmware no está aceptando la oferta; mira la sección siguiente.
+
+### Dirección ya en uso en UDP/67
+
+`proxyDHCP: failed to start: listen UDP/67: bind: address already in use` significa que otro servidor DHCP tiene ocupado el puerto, normalmente dnsmasq ejecutado por libvirt (`virbr0`), la conexión compartida de NetworkManager o Docker Desktop. Localízalo con `ss -lunp 'sport = :67'`. Bootimus vincula el socket a una sola interfaz cuando se configura `--bind-interface <nic>` (o `bind_interface` en la configuración, `BOOTIMUS_BIND_INTERFACE` en el entorno), y Linux permite que dos servidores compartan el puerto cuando cada uno está vinculado a una interfaz distinta, así que apunta Bootimus a la NIC de tu LAN y deja en paz el otro servidor. Detener el otro servidor (por ejemplo con `virsh net-destroy default`) también sirve para una prueba rápida.
 
 ### El cliente no recibe DHCP Offer
 

@@ -690,7 +690,7 @@ The boot menu builds these URLs with the client's MAC address so per-client over
 
 `{{HOSTNAME}}` showing up as the literal string in the installed system means the file was served before the substitution ran — usually because the client booted by IP only and the request didn't include a `mac` query param. Confirm the boot menu is generating URLs of the form `/autoinstall/<iso>?mac=<mac>` or `/autoinstall/<iso>/mac/<mac>/`.
 
-On Windows, literal placeholders mean Setup used the unrendered copy staged on the SMB share rather than the file wimboot injects. Preview the client's boot menu (see [Previewing a Client's Boot Menu](clients.md#previewing-a-clients-boot-menu)) and check the Windows section contains an `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` line, and that the image's boot parameters don't include `rawwim`.
+On Windows, literal placeholders mean Setup used the unrendered copy staged on the SMB share rather than the file wimboot injects. Only a share patched by an older release still holds such a copy; **Re-patch SMB** in the image properties removes it. Preview the client's boot menu (see [Previewing a Client's Boot Menu](clients.md#previewing-a-clients-boot-menu)) and check the Windows section contains an `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` line, and that the image's boot parameters don't include `rawwim`.
 
 A `{{VAR.<name>}}` left literal means neither the client nor its group defines that variable, or the name is spelt differently (names are case-sensitive). Every unresolved placeholder is logged when the file is served, and the editor's **Preview** lists them for a chosen client before anything boots.
 

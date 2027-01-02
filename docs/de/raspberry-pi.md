@@ -66,9 +66,13 @@ Um einem bestimmten Board andere Firmware-Dateien oder eine eigene `config.txt` 
 
 Alles, was nicht überschrieben wird, fällt auf die eingebetteten Assets zurück. Die Seriennummer ist der 8-stellige Hex-Wert aus `cat /proc/cpuinfo` auf dem Pi und taucht in Bootimus' TFTP-Logs auf, sobald das Board zum ersten Mal zu netbooten versucht.
 
+Zeigt UEFI für das Netzwerk-Interface `00:00:00:00:00:00` an, suche im TFTP-Log nach den Device-Tree-Dateien und prüfe sowohl die globalen Overrides als auch die pro Board. Ein alter Override von `RPI_EFI_4.fd` oder `config.txt` hat Vorrang vor aktualisierten eingebetteten Dateien. Sichere eine Kopie, bevor du für einen Test einen Override entfernst.
+
 ## Einschränkungen
 
 - **Nur kabelgebundenes Ethernet** — die Pi-Firmware kann nicht über WLAN netbooten.
 - **UEFI-Einstellungen bleiben nicht erhalten.** Die netgebootete Firmware hat keinen beschreibbaren Variable Store und bootet daher immer mit pftf-Defaults — inklusive des standardmäßigen 3-GB-RAM-Limits auf dem Pi 4. Wenn dein OS den ganzen RAM braucht, baue eine `RPI_EFI.fd` mit deaktiviertem Limit und lege sie als Override ab.
 - **Pi 5 wird nicht unterstützt**, bis sein EDK2-Port ausgereift ist; dasselbe gilt für jedes Board ohne UEFI-Firmware.
 - Die Assets werden mit `scripts/build-raspberrypi-assets.sh` aktualisiert, das die [pftf](https://github.com/pftf/RPi4)-UEFI-Releases pinnt und per Checksumme verifiziert. Die gebündelten Broadcom-Boot-Blobs sind ausschließlich für die Nutzung mit Raspberry-Pi-Geräten lizenziert (`LICENCE.broadcom.txt` liegt bei).
+
+Eingebettet sind die Releases v1.52 für den Pi 3 und v1.53 für den Pi 4. Das Build-Skript pinnt jede Familie getrennt über `RPI3_VERSION` / `RPI3_SHA256` und `RPI4_VERSION` / `RPI4_SHA256`.

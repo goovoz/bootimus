@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41

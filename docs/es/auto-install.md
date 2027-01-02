@@ -10,6 +10,7 @@ Lanza instalaciones desatendidas en Windows, Ubuntu, Debian, las distros de la f
 - [Formatos soportados](#formatos-soportados)
 - [La biblioteca de archivos](#la-biblioteca-de-archivos)
 - [Adjuntar archivos](#adjuntar-archivos)
+- [Elegir un archivo de respuestas de Windows en el arranque](#elegir-un-archivo-de-respuestas-de-windows-en-el-arranque)
 - [Orden de resolución](#orden-de-resolución)
 - [Placeholders](#placeholders)
 - [Variables](#variables)
@@ -76,6 +77,24 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 **Contraseñas.** El archivo contiene lo que necesita el instalador: hashes de contraseñas en Linux, y contraseñas y claves de producto legibles en Windows. Bootimus marca estos archivos en la lista. Las máquinas los descargan sin iniciar sesión mientras estén adjuntos, así que cualquiera en la red puede leerlos. Los ajustes de un perfil solo se entregan mientras hay una instalación abierta; úsalos si no necesitas editar el archivo.
 
 **En otro servidor.** Los ajustes guardados están protegidos con `data/secrets.key`. Sin esa clave el archivo sigue funcionando, pero solo se puede editar en **Texto completo**.
+
+## Elegir un archivo de respuestas de Windows en el arranque
+
+Para ofrecer varias configuraciones para una misma ISO de Windows:
+
+1. Añade los archivos de respuestas XML en **Auto-Install**.
+2. Abre las propiedades de la imagen, selecciona **Instalación automática** y marca los archivos en **Windows answer files offered at boot**.
+3. Selecciona **Save Properties**. Al elegir esta imagen en iPXE se abre ahora un menú de archivos de respuestas.
+
+El valor por defecto existente sigue disponible, incluidos los overrides de cliente, grupo y perfil de despliegue. Seleccionar otro archivo solo afecta a ese arranque; no cambia ningún valor por defecto guardado. Los placeholders y los callbacks de instalación funcionan como antes.
+
+Los formularios de edición de cliente y de grupo de clientes tienen la misma lista de casillas. Una lista de cliente que no esté vacía sustituye a las listas del grupo y de la imagen; si no, la lista del grupo tiene prioridad sobre la de la imagen. Las listas vacías heredan. Sin ninguna lista en ningún nivel, el comportamiento automático existente no cambia.
+
+Una lista configurada espera a que se elija explícitamente, también con las acciones de siguiente arranque y los arranques por perfil de despliegue. No tiene tiempo límite. Escape o **Back to boot menu** cancela; si una alternativa falta o se ha retirado, el arranque se detiene en lugar de cargar otra configuración. Las contraseñas del menú y de la imagen se siguen pidiendo antes del selector.
+
+Esto requiere arrancar Windows con kernel/wimboot y ofrece hasta 32 archivos XML por lista. No parchea `boot.wim` ni cambia el archivo de respaldo SMB. El arranque SMB de Windows usa el archivo seleccionado que inyecta wimboot; un arranque WinPE personalizado también tiene que leer ese `AutoUnattend.xml` inyectado. Actualiza las réplicas antes de usar el selector.
+
+Las APIs de imágenes, clientes y grupos de clientes aceptan `auto_install_choices`, un array de rutas de la biblioteca como `["windows/desktop.xml", "windows/kiosk.xml"]`. Envía `[]` para vaciar una lista. Las peticiones de arranque llevan un identificador `choice` opaco que se comprueba contra la lista actual; no pueden seleccionar una ruta arbitraria de la biblioteca.
 
 ## Formatos soportados
 
@@ -575,16 +594,20 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/installs?limit
 
 ## Notas sobre Windows
 
+Los nombres de los shares SMB incluyen un hash del nombre completo del archivo ISO para distinguir signos de puntuación, mayúsculas y minúsculas y nombres largos. Después de actualizar desde una versión con nombres de share sin hash, usa **Images → Patch SMB** en cada imagen de Windows antes de arrancarla. Esto actualiza la ruta del share embebida en `boot.wim`; las propiedades de la imagen marcan los parches antiguos como pendientes de volver a parchear.
+
 Las imágenes de Windows arrancan mediante [wimboot](https://ipxe.org/wimboot), que inyecta cada archivo `initrd` adicional del script iPXE en el RAM disk de WinPE. Bootimus lo aprovecha para entregar el archivo de auto-instalación por cliente:
 
 1. Cuando el cliente que arranca resuelve a un archivo autounattend (mediante el [orden de resolución](#orden-de-resolución) habitual: cliente, luego grupo, luego imagen), la sección de arranque iPXE generada añade `initrd http://<server>:<port>/autoinstall/<iso>?mac=<mac> AutoUnattend.xml` antes de `boot.wim`.
 2. El endpoint de auto-instalación renderiza el archivo con los placeholders del cliente, exactamente igual que para los instaladores Linux.
 3. wimboot deja el archivo en `X:\Windows\System32\AutoUnattend.xml` dentro de WinPE.
-4. El `startnet.cmd` parcheado lo encuentra ahí y lanza `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
+4. El `startnet.cmd` parcheado registra esa ruta en `HKLM\SYSTEM\Setup\UnattendFile` para los scripts que buscan el archivo de respuestas en WinPE y después lanza `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
 
 Como el archivo se resuelve y renderiza por cliente, los overrides por cliente y por grupo y los placeholders como `{{HOSTNAME}}` funcionan en Windows igual que en el resto. Los parámetros de arranque siguen pasándose a wimboot; evita `rawwim`, que desactiva la inyección de archivos.
 
-**Respaldo SMB.** Cuando se parchea `boot.wim` para una imagen que tiene un archivo autounattend adjunto a nivel de imagen, Bootimus además coloca ese archivo, sin renderizar, como `AutoUnattend.xml` en el share SMB de la imagen. `startnet.cmd` solo lo copia a `X:\AutoUnattend.xml` cuando wimboot no inyectó nada, por ejemplo cuando el cliente arrancó el `boot.wim` parcheado por otra vía distinta del menú iPXE de Bootimus. El respaldo no tiene sustitución de placeholders ni overrides por cliente o por grupo: los placeholders que contenga llegan a Setup literalmente.
+**Respaldo SMB.** El parcheado solo coloca el archivo de respuestas de una imagen como `AutoUnattend.xml` en su share SMB cuando no contiene placeholders. `startnet.cmd` usa esa copia estática solo si wimboot no ha inyectado ningún archivo de respuestas. Las plantillas con `{{HOSTNAME}}` o `{{VAR.role}}` deben pasar por el endpoint por cliente; volver a parchear elimina cualquier copia compartida antigua. Desactivar o quitar el archivo de respuestas de la imagen también elimina la copia antigua en el siguiente parche.
+
+Después de actualizar, usa una vez **Images → Patch SMB** en las imágenes SMB de Windows existentes para actualizar `startnet.cmd` y eliminar las copias antiguas de plantillas. Las modificaciones posteriores de una plantilla surten efecto en el siguiente arranque sin volver a parchear. Los cambios en el respaldo estático siguen requiriendo volver a parchear.
 
 Sin un archivo autounattend en ningún nivel, Setup corre interactivamente como antes.
 
@@ -667,7 +690,7 @@ El menú de arranque construye estas URLs con la dirección MAC del cliente para
 
 `{{HOSTNAME}}` apareciendo como la string literal en el sistema instalado significa que el archivo se sirvió antes de que se ejecutara la sustitución — normalmente porque el cliente arrancó solo por IP y la petición no incluyó un query param `mac`. Confirma que el menú de arranque está generando URLs del estilo `/autoinstall/<iso>?mac=<mac>` o `/autoinstall/<iso>/mac/<mac>/`.
 
-En Windows, los placeholders literales significan que Setup usó la copia sin renderizar colocada en el share SMB en lugar del archivo que inyecta wimboot. Previsualiza el menú de arranque del cliente (ver [Previsualizar el menú de arranque de un cliente](clients.md#previewing-a-clients-boot-menu)) y comprueba que la sección de Windows contiene una línea `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml`, y que los parámetros de arranque de la imagen no incluyen `rawwim`.
+En Windows, los placeholders literales significan que Setup usó la copia sin renderizar colocada en el share SMB en lugar del archivo que inyecta wimboot. Solo un share parcheado por una versión anterior conserva esa copia; **Re-patch SMB**, en las propiedades de la imagen, la elimina. Previsualiza el menú de arranque del cliente (ver [Previsualizar el menú de arranque de un cliente](clients.md#previsualizar-el-menú-de-arranque-de-un-cliente)) y comprueba que la sección de Windows contiene una línea `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml`, y que los parámetros de arranque de la imagen no incluyen `rawwim`.
 
 Un `{{VAR.<name>}}` que queda literal significa que ni el cliente ni su grupo definen esa variable, o que el nombre está escrito de otra forma (los nombres distinguen mayúsculas de minúsculas). Cada placeholder sin resolver se registra al servir el archivo, y la **Vista previa** del editor los lista para el cliente elegido antes de que arranque nada.
 
@@ -690,7 +713,7 @@ La ISO remasterizada descarga desde la URL exacta que `prepare-iso` dejó grabad
 - Debe resolverse un archivo autounattend para el cliente que arranca: adjunta uno a la imagen (propiedades de imagen → Auto-Install), al cliente o a su grupo.
 - Previsualiza el menú de arranque del cliente y confirma que la sección de Windows contiene la línea `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml`. Si no está, ningún archivo autounattend resolvió para esa MAC.
 - Asegúrate de que los parámetros de arranque de la imagen no incluyen `rawwim`; impide que wimboot inyecte archivos en WinPE.
-- Re-parchea `boot.wim` tras actualizar Bootimus para que `startnet.cmd` sepa buscar el archivo inyectado: **Images** → **Patch SMB** (o se re-parchea automáticamente en el siguiente arranque).
+- Re-parchea `boot.wim` tras actualizar Bootimus para que `startnet.cmd` sepa buscar el archivo inyectado: **Images** → **Patch SMB**.
 - Confirma que el share SMB es accesible desde el cliente (`net view \\<server>` desde WinPE); el instalador en sí sigue viniendo del share.
 
 ### "AutoUnattend.xml neither injected by wimboot nor staged on the share, running interactive setup"

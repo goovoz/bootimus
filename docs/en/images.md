@@ -8,6 +8,7 @@ Complete guide for managing ISO images, extracting boot files, and handling spec
 - [Checksums and Update Notifications](#checksums-and-update-notifications)
 - [Unified Kernel Images (UKI)](#unified-kernel-images-uki)
 - [OpenBSD and NetBSD](#openbsd-and-netbsd)
+- [Omarchy](#omarchy)
 - [Windows driver packs](#windows-driver-packs)
 - [WinPE and Rescue Media](#winpe-and-rescue-media)
 - [Custom Boot Script](#custom-boot-script)
@@ -60,7 +61,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
   }'
 ```
 
-**NB** The `filename` parameter is optional. When not given, its derived from the `url` parameter.
+The `filename` parameter is optional. Without it, the name comes from the `url` parameter.
 
 **Monitor progress**:
 ```bash
@@ -201,6 +202,17 @@ OpenBSD and NetBSD do not boot from a Linux-style kernel and initrd. Each ships 
 - NetBSD's `pxeboot_ia32.bin` performs its own DHCP exchange after it loads and reads the DHCP `filename` field to decide between NFS and TFTP. Without a `tftp:` prefix there it defaults to NFS, which Bootimus does not provide for this purpose. If the loader reports that it cannot open `boot.cfg` or the kernel, type `boot tftp:bsd/<image>/netbsd-INSTALL.gz` at its prompt, or give NetBSD clients `filename "tftp:boot.cfg";` on your DHCP server. OpenBSD's loaders always use TFTP and need no such step.
 - The per-client association is keyed by IP address, so two clients behind the same NAT address booting different BSD images within 15 minutes would receive the same configuration.
 - Autoinstall for the BSD installers is not wired up yet. The installers can still fetch sets from the extracted ISO tree over HTTP.
+
+## Omarchy
+
+The Omarchy installer reads its packages straight from the ISO, so Bootimus attaches the whole ISO to the machine over the network (NBD) instead of copying it into memory. Download it with **Get Images**, or upload it and extract it. Everything else is set up for you.
+
+- The machine must reach port 10809 on the server. In Docker, publish it with `-p 10809:10809/tcp`.
+- Keep `--nbd-enabled` on and `--nbd-port` at 10809. The installer can't use another port.
+- Secure Boot has to be off, because Omarchy's kernel is not signed by Microsoft.
+- On a replica, the ISO has to be stored on the replica itself.
+
+Omarchy tests this method for BIOS machines only. Starting it on UEFI through Bootimus is new, so [tell us](https://github.com/garybowers/bootimus/issues) how it goes.
 
 ## Windows driver packs
 
@@ -595,6 +607,7 @@ Bootimus releases before v0.1.62 also gave the casper profiles a `fetch=` line. 
 | Distribution | Kernel Extraction | Netboot | Notes |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  Yes |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Yes |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  Yes |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  Yes |  N/A | `/isolinux/vmlinuz` |
 | **Debian (installer)** |  Yes |  Yes | `/install/vmlinuz` + netboot |

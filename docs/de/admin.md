@@ -2,6 +2,8 @@
 
 Kompletter Leitfaden zur Nutzung der Bootimus-Admin-Oberfläche und der REST-API.
 
+Optionale globale und Image-spezifische Boot-Passwörter beschreibt [Passwörter für das Boot-Menü](boot-passwords.md).
+
 ##  Inhaltsverzeichnis
 
 - [Zugriff auf das Admin-Panel](#zugriff-auf-das-admin-panel)
@@ -182,8 +184,10 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
+# Hinweis: Der Parameter `filename` ist optional. Ohne Angabe wird er aus dem Parameter `url` abgeleitet.
 
 # Fortschritt überwachen
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -234,7 +238,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 - Installer lädt während der Installation Pakete aus dem Internet
 - Immer aktuelle Pakete
 
-Siehe [Netboot-Unterstützung](images.md#netboot-support) für Details.
+Siehe [Netboot-Unterstützung](images.md#netboot-unterstützung) für Details.
 
 ### Nach ISOs scannen
 
@@ -464,6 +468,7 @@ GET /api/stats
 | `POST` | `/api/assign-images` | Images einem Client zuweisen |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Das iPXE-Skript rendern, das ein Client erhalten würde (ohne Nebenwirkungen; `mac` weglassen für das anonyme Menü) |
 | `GET` / `POST` | `/api/clients/menu-preview/request` | Eine Folgeanfrage des emulierten Menüs beantworten, etwa eine Passwortprüfung, ohne Nebenwirkungen. `POST` überträgt Passwörter im Body und braucht einen Administrator und HTTPS |
+| `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Zusammengeführte Aktivitäts-Zeitleiste eines Clients (Boots, Installationen, Disk-Imaging-Jobs, proxyDHCP-Anfragen und, für Administratoren, Audit-Einträge), neueste zuerst. Gib `next_before` unverändert als URL-kodierten Wert für `before` zurück, um bei gleichen Zeitstempeln zu blättern, ohne Ereignisse zu überspringen. RFC-3339-Zeitstempel werden weiterhin als exklusive Zeitgrenzen akzeptiert. |
 
 #### Images
 
@@ -521,6 +526,31 @@ Den Ablauf beschreibt der [Leitfaden für Paketspiegel](package-mirrors.md).
 #### Kubernetes
 
 Node-Images, Cluster und Omni-Rechner: Die Endpunkte stehen im [Kubernetes-Leitfaden](kubernetes.md#api).
+
+#### Bereitstellungsprofile
+
+| Methode | Endpunkt | Beschreibung |
+|--------|----------|-------------|
+| `GET` | `/api/deployment-profiles` | Profile auflisten, mit der Anzahl der Clients und Gruppen, die sie jeweils verwenden |
+| `POST` | `/api/deployment-profiles` | Anlegen: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `PUT` | `/api/deployment-profiles?id=<id>` | Profil aktualisieren |
+| `DELETE` | `/api/deployment-profiles?id=<id>` | Profil löschen und von Clients und Gruppen entfernen |
+| `GET` | `/api/clients/effective?mac=<MAC>` | Die für einen Client wirksamen Einstellungen und die Quelle jedes Werts |
+
+Clients und Client-Gruppen nehmen `profile_id` in ihren Update-Bodys entgegen. Siehe den [Leitfaden für Bereitstellungsprofile](deployment-profiles.md).
+
+#### Registrierungsregeln
+
+| Methode | Endpunkt | Beschreibung |
+|--------|----------|-------------|
+| `GET` | `/api/enrolment-rules` | Regeln in Prioritätsreihenfolge mit Trefferzahlen auflisten |
+| `POST` | `/api/enrolment-rules` | Anlegen: `{name, priority, enabled, mac_prefix, manufacturer_contains, product_contains, serial_pattern, uuid_prefix, firmware, client_group_id, profile_id, make_static, name_pattern}` |
+| `PUT` | `/api/enrolment-rules?id=<id>` | Regel aktualisieren |
+| `DELETE` | `/api/enrolment-rules?id=<id>` | Regel löschen; von ihr registrierte Clients behalten ihre Einstellungen |
+| `POST` | `/api/enrolment-rules/test` | Regel-Body probeweise gegen vorhandene Clients laufen lassen |
+| `POST` | `/api/enrolment-rules/apply` | Alle aktivierten Regeln auf unverwaltete entdeckte Clients anwenden |
+
+Siehe [Automatische Registrierungsregeln](deployment-profiles.md#automatische-registrierungsregeln).
 
 #### Downloads
 

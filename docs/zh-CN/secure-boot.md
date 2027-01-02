@@ -6,6 +6,7 @@
 
 - [工作原理](#工作原理)
 - [启用 Secure Boot 支持](#启用-secure-boot-支持)
+- [使用固件网络驱动](#使用固件网络驱动)
 - [引导镜像](#引导镜像)
 - [哪些能用、哪些不能用](#哪些能用哪些不能用)
 - [高级:NBD/NFS 的自签名 bootloader](#高级nbdnfs-的自签名-bootloader)
@@ -23,6 +24,8 @@ Firmware (Secure Boot on, stock Microsoft keys)
       → autoexec.ipxe    fetched over TFTP; Bootimus generates it per client
         → boot menu      as normal
 ```
+
+Secure Boot 校验的是已签名的可执行文件。它不认证通过 TFTP 获取的 `autoexec.ipxe`,也不认证通过 HTTP 获取的菜单。为管理界面启用 HTTPS 并不能保护引导流量。请将引导服务置于可信的部署网络上。
 
 当你引导一个已提取的镜像时,生成的菜单条目会加载 kernel 和 initrd,然后用 iPXE 的 `shim` 命令从提取出的 ISO 中链式加载**发行版自带的微软签名 shim**。该 shim 校验发行版 kernel 的签名,从而完成整条链:
 
@@ -42,6 +45,22 @@ Bootimus 在 ISO 提取过程中自动检测 shim。`iseq … ||` 守卫使这�
 3. 如果你运行外部 DHCP 服务器,把它的 UEFI bootfile 名称改为 `ipxe-shimx64.efi`(ARM64 客户端用 `ipxe-shimaa64.efi`)。参见 [DHCP 指南](dhcp.md)。
 
 官方 iPXE 二进制不内嵌 Bootimus 脚本;它们依赖 iPXE ≥ 2.0 通过 TFTP 获取 `autoexec.ipxe`,由 Bootimus 提供。请保证客户端能访问 UDP 端口 69。
+
+## 使用固件网络驱动
+
+如果固件下载 iPXE 之后 iPXE 丢失网络连接,请尝试可选的 `secureboot-official-snp` 集。其中签名的仅 SNP 加载程序使用引导接口上的 UEFI 网络驱动,而不探测原生网卡驱动。它已[在 XCP-ng 8.3 上于 Secure Boot 关闭和开启两种情况下测试过](https://github.com/garybowers/bootimus/pull/257#issuecomment-6863686852),包括完整的 Ubuntu 安装。
+
+可在 **Bootloaders** 上全局选择它,或将其分配给某个客户端或组。内建 proxyDHCP 会遵循这些分配。使用外部 DHCP 时,请全局选择该集,并为 x86_64 通告 `ipxe-shimx64.efi`,为 ARM64 通告 `ipxe-arm64-shim.efi`。对于按客户端的 DHCP 策略,请使用完整路径,例如 `bootloader-sets/secureboot-official-snp/ipxe-shimx64.efi`;只在管理 UI 中更改客户端并不会改变外部 DHCP 服务器的应答。
+
+某些固件不会暴露 shim 的路径名,导致它从 TFTP 根目录获取 `/ipxe.efi`([上游报告](https://github.com/ipxe/ipxe/issues/1684))。对受影响的 x86_64 客户端,请全局选择 SNP 集。按客户端或按组的覆盖无法控制这个根目录回退。ARM64 客户端必须保留路径名;根目录回退提供的是 x86_64 加载程序。
+
+该集包含来自[官方 iPXE v2.0.0 归档](https://github.com/ipxe/ipxe/releases/tag/v2.0.0)的未经修改的签名 `snponly.efi` 二进制文件及配套 shim。它们以 `ipxe.efi`(x86_64)和 `ipxe-arm64.efi` 存放,以匹配 shim 的文件名。Bootimus 照常提供 `autoexec.ipxe`;无需内嵌脚本或本地签名。BIOS 继续使用 `undionly.kpxe`。HTTPS 信任、密码字符限制以及下文的 Secure Boot 限制仍然适用。
+
+要刷新这个可选集:
+
+```sh
+IPXE_DRIVER=snponly scripts/build-secureboot-official-set.sh
+```
 
 ## 引导镜像
 
@@ -63,6 +82,8 @@ Windows 安装通过官方微软签名的 `wimboot` 引导,`secureboot-official`
 | 工具镜像(ShredOS、memtest 等) | ❌ Kernel 未签名 |
 
 ## 高级:NBD/NFS 的自签名 bootloader
+
+如需可选启用、带部署专属 HTTPS 信任的新版 iPXE 构建,请参见[自定义 iPXE](custom-ipxe.md)。这些加载程序未签名,并不能替代此处所述的签名集。
 
 NBD 引导方式加载的是 Bootimus 自己的引导环境 kernel,没有任何公共 CA 会为它签名。NFS 引导方式加载的是镜像自身提取出的 kernel,但没有 kernel/initrd 引导所使用的 shim 步骤,因此在 Secure Boot 下同样不受支持。如果你需要在 Secure Boot 下使用它们,请构建一个自签名集,并在每台客户端上一次性注册你的证书:
 

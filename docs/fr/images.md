@@ -8,6 +8,8 @@ Guide complet pour gérer les images ISO, extraire les fichiers de boot, et gér
 - [Sommes de contrôle et notifications de mise à jour](#sommes-de-contrôle-et-notifications-de-mise-à-jour)
 - [Images noyau unifiées (UKI)](#images-noyau-unifiées-uki)
 - [OpenBSD et NetBSD](#openbsd-et-netbsd)
+- [Omarchy](#omarchy)
+- [Packs de pilotes Windows](#packs-de-pilotes-windows)
 - [WinPE et médias de secours](#winpe-et-médias-de-secours)
 - [Script de boot personnalisé](#script-de-boot-personnalisé)
 - [Extraction du kernel](#extraction-du-kernel)
@@ -54,9 +56,12 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
 ```
+
+**NB** Le paramètre `filename` est facultatif. Quand il n'est pas fourni, il est déduit du paramètre `url`.
 
 **Suivre la progression** :
 ```bash
@@ -154,6 +159,12 @@ Si tu copies manuellement des ISOs dans le répertoire data (y compris dans des 
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
+### Images en attente de leur ISO
+
+Après un [import de configuration](deployment.md#les-iso-sur-un-nouveau-serveur), des images peuvent exister avant leur ISO. La page **Images** les liste au-dessus du tableau avec un bouton **Télécharger**, le chemin où copier le fichier et **Tout préparer**. Elles restent hors du menu de démarrage tant qu'elles ne sont pas prêtes, et un scan les conserve.
+
+Bootimus retient l'adresse de chaque ISO qu'il télécharge. Saisis-la ou modifie-la sous **Adresse de téléchargement** dans les propriétés de l'image ; les noms d'utilisateur, les mots de passe et tout ce qui suit un `?` sont retirés avant l'enregistrement.
+
 ## Images noyau unifiées (UKI)
 
 Une image noyau unifiée (UKI) est un exécutable EFI unique qui regroupe un noyau Linux, son initrd et sa ligne de commande noyau. Bootimus démarre les UKI directement, sans extraction.
@@ -191,6 +202,29 @@ OpenBSD et NetBSD ne bootent pas depuis un kernel et un initrd à la manière de
 - Le `pxeboot_ia32.bin` de NetBSD effectue son propre échange DHCP une fois chargé et lit le champ DHCP `filename` pour choisir entre NFS et TFTP. Sans préfixe `tftp:` à cet endroit, il utilise NFS par défaut, ce que Bootimus ne fournit pas pour cet usage. Si le chargeur indique qu'il ne peut pas ouvrir `boot.cfg` ou le kernel, tape `boot tftp:bsd/<image>/netbsd-INSTALL.gz` à son invite, ou donne aux clients NetBSD `filename "tftp:boot.cfg";` sur ton serveur DHCP. Les chargeurs d'OpenBSD utilisent toujours TFTP et n'ont pas besoin de cette étape.
 - L'association par client est indexée par adresse IP ; deux clients derrière la même adresse NAT qui bootent des images BSD différentes à moins de 15 minutes d'écart recevraient donc la même configuration.
 - L'autoinstall des installeurs BSD n'est pas encore câblé. Les installeurs peuvent quand même récupérer leurs sets depuis l'arborescence ISO extraite en HTTP.
+
+## Omarchy
+
+L'installateur d'Omarchy lit ses paquets directement sur l'ISO. Bootimus connecte donc l'ISO entière à la machine par le réseau (NBD) au lieu de la copier en mémoire. Télécharge-la avec **Get Images**, ou envoie-la et extrais-la. Le reste est déjà configuré.
+
+- La machine doit pouvoir joindre le port 10809 du serveur. Avec Docker, publie-le avec `-p 10809:10809/tcp`.
+- Laisse `--nbd-enabled` activé et `--nbd-port` sur 10809. L'installateur ne peut pas utiliser un autre port.
+- Secure Boot doit être désactivé, car le kernel d'Omarchy n'est pas signé par Microsoft.
+- Sur un réplica, l'ISO doit se trouver sur le réplica lui-même.
+
+Omarchy ne teste cette méthode que sur des machines BIOS. Le démarrage en UEFI avec Bootimus est nouveau : [dis-nous](https://github.com/garybowers/bootimus/issues) comment ça se passe.
+
+## Packs de pilotes Windows
+
+Ouvre une image Windows et sélectionne **Drivers**. Téléverse des packs ZIP contenant les fichiers INF et tous leurs fichiers associés, en gardant l'arborescence du fabricant. Chaque ZIP peut peser jusqu'à 500 Mio, avec au plus 10 000 entrées et 1 Gio de données décompressées. Bootimus vérifie l'archive, mais c'est Windows qui décide si les pilotes correspondent au matériel et respectent ses exigences de signature.
+
+Le même ZIP ne peut pas être téléversé deux fois sur une image, même sous un autre nom de fichier. D'autres images peuvent utiliser le même pack. Retire les éventuels doublons de la liste, puis applique les changements.
+
+Sélectionne **Apply changes** après avoir ajouté ou retiré des packs. Téléverser ou retirer un pack ne suffit pas à modifier l'image de démarrage. L'onglet affiche l'état en attente, en cours d'application, appliqué ou en échec, y compris les échecs après un redémarrage du serveur. L'état est aussi disponible avec `GET /api/drivers/status?imageId=...` ; `POST /api/drivers/rebuild?imageId=...` renvoie un HTTP 202 quand une reconstruction est acceptée.
+
+Appliquer des pilotes nécessite un `sources/boot.wim` extrait et `wimtools` sur le serveur. Bootimus reconstruit à partir de sa sauvegarde du WIM d'origine, garde les packs dans des sous-répertoires séparés sous `X:\drivers`, et ne remplace le WIM actif qu'après une reconstruction réussie. Retirer le dernier pack restaure le contenu d'origine. Les scripts de démarrage SMB existants sont réappliqués. Si une image ancienne n'a pas de sauvegarde d'origine, extrais-la de nouveau avant de modifier ses pilotes appliqués.
+
+Pour un chargement automatique, configure Windows SMB et utilise **Patcher SMB**. Le script de démarrage charge les pilotes avant de se connecter au partage d'installation et passe le même répertoire à Windows Setup. Un média WinPE personnalisé a besoin de son propre script de chargement des pilotes ; les dispositions sans `sources/boot.wim` ne sont pas prises en charge par cette gestion des pilotes.
 
 ## WinPE et médias de secours
 
@@ -253,7 +287,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 - Le script peut contenir jusqu'à 16 Kio de texte.
 - Les paramètres d'auto-installation ne sont pas ajoutés automatiquement. Passe toi-même `{{AUTOINSTALL_URL}}` à l'installeur là où l'image en a besoin.
 - Les labels que tu définis partagent l'espace de noms du menu. Donne-leur un préfixe distinctif ; `start`, `failed`, `local` et les noms commençant par `iso`, `group` ou `tool-` appartiennent à Bootimus.
-- Utilise **Preview Menu** sur une ligne client pour voir le script exactement tel que ce client le reçoit.
+- Utilise **Preview Menu** sur une ligne client pour voir le script exactement tel que ce client le reçoit. Voir [Prévisualiser le menu de boot d'un client](clients.md#prévisualiser-le-menu-de-boot-dun-client).
 
 ## Extraction du kernel
 
@@ -573,6 +607,7 @@ Les versions de Bootimus antérieures à la v0.1.62 donnaient aussi une ligne `f
 | Distribution | Extraction kernel | Netboot | Notes |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  Oui |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Oui |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  Oui |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  Oui |  N/A | `/isolinux/vmlinuz` |
 | **Debian (installeur)** |  Oui |  Oui | `/install/vmlinuz` + netboot |

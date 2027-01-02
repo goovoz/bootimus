@@ -10,6 +10,7 @@ Unbeaufsichtigte Installationen für Windows, Ubuntu, Debian, die Red-Hat-Famili
 - [Unterstützte Formate](#unterstützte-formate)
 - [Die Dateibibliothek](#die-dateibibliothek)
 - [Dateien anhängen](#dateien-anhängen)
+- [Windows-Answer-Datei beim Booten wählen](#windows-answer-datei-beim-booten-wählen)
 - [Auflösungsreihenfolge](#auflösungsreihenfolge)
 - [Platzhalter](#platzhalter)
 - [Variablen](#variablen)
@@ -36,7 +37,7 @@ Bootimus liefert die gerenderte Datei über HTTP am Auto-Install-Endpunkt aus. L
 
 ## Installieren ohne eigene Datei
 
-Für Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux und Windows brauchst du keine Answer-Datei. Beschreibe den Rechner in einem [Bereitstellungsprofil](../en/deployment-profiles.md), und Bootimus schreibt die Datei.
+Für Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux und Windows brauchst du keine Answer-Datei. Beschreibe den Rechner in einem [Bereitstellungsprofil](deployment-profiles.md), und Bootimus schreibt die Datei.
 
 1. Öffne **Clients** → **Deployment Profiles** → **Add Deployment Profile** und wähle **Einstellungen hier ausfüllen**.
 2. Lege ein oder mehrere Konten an, jeweils mit Passwort, SSH-Schlüsseln oder beidem. Wähle Festplatte, Sprache, Tastatur, Zeitzone, zusätzliche Pakete, einen [Paketspiegel](package-mirrors.md) und Befehle für den Schluss. **Duplizieren** kopiert ein Profil samt gespeicherter Passwörter, wenn du eine Variante brauchst.
@@ -56,7 +57,7 @@ bootimus install cancel 12
 
 **Passwörter.** Für Linux speichert Bootimus nur einen Hash. Windows braucht das Passwort selbst; es wird mit einem Schlüssel in `data/secrets.key` verschlüsselt gespeichert. Beides wird nie wieder angezeigt. Backups enthalten diesen Schlüssel nicht: Gib nach dem Wiederherstellen auf einem neuen Server Windows-Passwörter und Produktschlüssel neu ein oder kopiere die Datei selbst. Rechner holen ihre Einstellungen über unverschlüsseltes HTTP, und nur solange ihre Installation offen ist: Nutze ein Boot-Netzwerk, dem du vertraust, und möglichst SSH-Schlüssel. Ein Administrator mit SSH-Schlüssel und ohne Passwort kann `sudo` ohne Passwort verwenden.
 
-**Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Ubuntu lädt seine ganze ISO in den Arbeitsspeicher; der Rechner braucht also mehr Speicher, als die ISO groß ist (siehe [Images](images.md)). Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
+**Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Ubuntu lädt seine ganze ISO in den Arbeitsspeicher; der Rechner braucht also mehr Speicher, als die ISO groß ist (siehe [Speicherbedarf von Casper-Live-ISOs](images.md#speicherbedarf-von-casper-live-isos)). Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
 
 ## Die ganze Datei bearbeiten
 
@@ -76,6 +77,24 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 **Passwörter.** Die Datei enthält, was der Installer braucht: Passwort-Hashes für Linux, lesbare Passwörter und Produktschlüssel für Windows. Bootimus markiert solche Dateien in der Liste. Rechner rufen sie ohne Anmeldung ab, solange sie angehängt sind, also kann sie jeder im Netzwerk lesen. Einstellungen in einem Profil werden nur ausgegeben, solange eine Installation offen ist; nimm sie, wenn du die Datei nicht bearbeiten musst.
 
 **Auf einem anderen Server.** Die gespeicherten Einstellungen sind mit `data/secrets.key` geschützt. Ohne diesen Schlüssel funktioniert die Datei weiter, lässt sich aber nur als **Rohdatei** bearbeiten.
+
+## Windows-Answer-Datei beim Booten wählen
+
+So bietest du mehrere Konfigurationen für eine Windows-ISO an:
+
+1. Füge die XML-Answer-Dateien unter **Auto-Install** hinzu.
+2. Öffne die Eigenschaften des Images, wähle **Auto-Install** und hake die Dateien unter **Windows answer files offered at boot** an.
+3. Wähle **Eigenschaften speichern**. Wählt man dieses Image jetzt in iPXE, öffnet sich ein Menü mit den Answer-Dateien.
+
+Der bisherige Standard bleibt verfügbar, einschließlich der Overrides von Client, Gruppe und Bereitstellungsprofil. Die Wahl einer anderen Datei gilt nur für diesen Boot; sie ändert keinen gespeicherten Standard. Platzhalter und Install-Callbacks funktionieren wie bisher.
+
+Die Bearbeitungsformulare für Clients und Client-Gruppen haben dieselbe Checkbox-Liste. Eine nicht leere Liste am Client ersetzt die Listen von Gruppe und Image; andernfalls hat die Liste der Gruppe Vorrang vor der des Images. Leere Listen erben. Gibt es auf keiner Ebene eine Liste, bleibt das bisherige automatische Verhalten unverändert.
+
+Eine konfigurierte Liste wartet auf eine ausdrückliche Wahl, auch bei Next-Boot-Aktionen und Boots über Bereitstellungsprofile. Sie hat keinen Timeout. Escape oder **Back to boot menu** bricht ab; fehlt eine Alternative oder wurde sie zurückgezogen, stoppt der Boot, statt eine andere Konfiguration zu laden. Menü- und Image-Passwörter greifen weiterhin vor der Auswahl.
+
+Das setzt den Windows-Boot über Kernel/wimboot voraus und bietet bis zu 32 XML-Dateien pro Liste an. `boot.wim` wird dabei nicht gepatcht und die SMB-Fallback-Datei nicht geändert. Der Windows-Start über SMB verwendet die gewählte, von wimboot injizierte Datei; ein eigener WinPE-Start muss ebenfalls diese injizierte `AutoUnattend.xml` lesen. Aktualisiere die Repliken, bevor du die Auswahl verwendest.
+
+Die APIs für Images, Clients und Client-Gruppen akzeptieren `auto_install_choices`, ein Array von Bibliothekspfaden wie `["windows/desktop.xml", "windows/kiosk.xml"]`. Sende `[]`, um eine Liste zu leeren. Boot-Anfragen tragen eine undurchsichtige Kennung `choice`, die gegen die aktuelle Liste geprüft wird; sie können keinen beliebigen Bibliothekspfad auswählen.
 
 ## Unterstützte Formate
 
@@ -279,7 +298,7 @@ Wenn eine Datei aus dem Editor gespeichert oder hochgeladen wird, prüft Bootimu
 
 Jeder Platzhalter wird zuerst durch einen harmlosen Dummy-Wert ersetzt, sodass `hostname: {{HOSTNAME}}` durchgeht, obwohl ein nacktes `{{HOSTNAME}}` für sich kein gültiges YAML ist. Ein Fehlschlag antwortet mit `400`, der Meldung des Parsers und — wo der Parser sie liefert — der Zeilennummer; der Editor zeigt sie inline unter dem Inhalt und bietet **Trotzdem speichern** für die Fälle, in denen du es besser weißt als der Parser (etwa eine Datei, die absichtlich ein Fragment ist). Über die API übergibst du `"force": true` im Save-Body oder `force=true` als Multipart-Feld beim Upload, um die Prüfung zu überspringen.
 
-Die Substitution passiert am Auto-Install-Endpunkt und gilt damit für jedes Format. Auch Windows-`autounattend.xml` wird für den bootenden Client gerendert, weil wimboot sie beim Boot von genau diesem Endpunkt holt (siehe [Windows-Hinweise](#windows-hinweise)); nur die dort beschriebene ungerenderte SMB-Fallback-Kopie umgeht sie.
+Die Substitution passiert am Auto-Install-Endpunkt und gilt damit für jedes Format. Auch Windows-`autounattend.xml` wird für den bootenden Client gerendert, weil wimboot sie beim Boot von genau diesem Endpunkt holt (siehe [Windows-Hinweise](#windows-hinweise)). Templates mit Platzhaltern werden nie als gemeinsame SMB-Fallback-Dateien bereitgestellt.
 
 ## Beispiele
 
@@ -575,16 +594,20 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/installs?limit
 
 ## Windows-Hinweise
 
+SMB-Freigabenamen enthalten einen Hash des vollständigen ISO-Dateinamens, um Satzzeichen, Groß-/Kleinschreibung und lange Namen zu unterscheiden. Nach einem Upgrade von einer Version mit Freigabenamen ohne Hash führe **Images → Patch SMB** für jedes Windows-Image aus, bevor du es bootest. Das aktualisiert den in `boot.wim` eingebetteten Freigabepfad; in den Image-Eigenschaften sind alte Patches als neu zu patchen markiert.
+
 Windows-Images booten über [wimboot](https://ipxe.org/wimboot), das jede zusätzliche `initrd`-Datei aus dem iPXE-Skript in die WinPE-RAM-Disk injiziert. Bootimus nutzt das, um die Auto-Install-Datei pro Client auszuliefern:
 
 1. Wenn für den bootenden Client eine autounattend-Datei aufgelöst wird (über die übliche [Auflösungsreihenfolge](#auflösungsreihenfolge): Client, dann Gruppe, dann Image), fügt der generierte iPXE-Boot-Abschnitt vor `boot.wim` die Zeile `initrd http://<server>:<port>/autoinstall/<iso>?mac=<mac> AutoUnattend.xml` ein.
 2. Der Auto-Install-Endpunkt rendert die Datei mit den Platzhaltern des Clients, genau wie für Linux-Installer.
 3. wimboot legt die Datei in WinPE unter `X:\Windows\System32\AutoUnattend.xml` ab.
-4. Die gepatchte `startnet.cmd` findet sie dort und startet `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
+4. Die gepatchte `startnet.cmd` trägt diesen Pfad in `HKLM\SYSTEM\Setup\UnattendFile` ein, für Skripte, die in WinPE nach der Answer-Datei suchen, und startet dann `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
 
 Weil die Datei pro Client aufgelöst und gerendert wird, funktionieren Per-Client- und Per-Gruppen-Overrides sowie Platzhalter wie `{{HOSTNAME}}` unter Windows genauso wie überall sonst. Boot-Parameter werden weiterhin an wimboot durchgereicht; vermeide `rawwim`, das schaltet die Datei-Injektion ab.
 
-**SMB-Fallback.** Wenn `boot.wim` für ein Image gepatcht wird, an dem auf Image-Ebene eine autounattend-Datei hängt, stellt Bootimus diese Datei zusätzlich ungerendert als `AutoUnattend.xml` auf der SMB-Freigabe des Images bereit. `startnet.cmd` kopiert sie nur dann nach `X:\AutoUnattend.xml`, wenn wimboot nichts injiziert hat, etwa weil der Client die gepatchte `boot.wim` auf einem anderen Weg als über das Bootimus-iPXE-Menü gebootet hat. Der Fallback kennt keine Platzhalter-Substitution und keine Per-Client- oder Per-Gruppen-Overrides: Platzhalter darin erreichen Setup wörtlich.
+**SMB-Fallback.** Beim Patchen wird die Answer-Datei eines Images nur dann als `AutoUnattend.xml` auf dessen SMB-Freigabe bereitgestellt, wenn sie keine Platzhalter enthält. `startnet.cmd` nutzt diese statische Kopie nur, wenn wimboot keine Answer-Datei injiziert hat. Templates wie `{{HOSTNAME}}` oder `{{VAR.role}}` müssen über den Endpunkt pro Client laufen; erneutes Patchen entfernt eine alte Kopie auf der Freigabe. Auch wenn du die Answer-Datei des Images deaktivierst oder entfernst, verschwindet die alte Kopie beim nächsten Patchen.
+
+Führe nach dem Upgrade für vorhandene Windows-SMB-Images einmal **Images → Patch SMB** aus, um `startnet.cmd` zu aktualisieren und alte Template-Kopien zu entfernen. Spätere Änderungen an einem Template wirken beim nächsten Boot ohne erneutes Patchen. Änderungen am statischen Fallback erfordern weiterhin ein erneutes Patchen.
 
 Ohne autounattend-Datei auf irgendeiner Ebene läuft Setup wie gehabt interaktiv.
 
@@ -667,7 +690,7 @@ Das Boot-Menü baut diese URLs mit der MAC-Adresse des Clients, damit Per-Client
 
 Wenn `{{HOSTNAME}}` als literaler String im installierten System auftaucht, wurde die Datei vor dem Substitutions-Lauf ausgeliefert — meistens, weil der Client nur per IP gebootet hat und der Request keinen `mac`-Query-Parameter enthielt. Stelle sicher, dass das Boot-Menü URLs der Form `/autoinstall/<iso>?mac=<mac>` oder `/autoinstall/<iso>/mac/<mac>/` erzeugt.
 
-Unter Windows bedeuten wörtliche Platzhalter, dass Setup die ungerenderte Kopie von der SMB-Freigabe statt der von wimboot injizierten Datei benutzt hat. Zeige das Boot-Menü des Clients in der Vorschau an (siehe [Boot-Menü eines Clients in der Vorschau](clients.md#previewing-a-clients-boot-menu)) und prüfe, dass der Windows-Abschnitt eine Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält und die Boot-Parameter des Images kein `rawwim` enthalten.
+Unter Windows bedeuten wörtliche Platzhalter, dass Setup die ungerenderte Kopie von der SMB-Freigabe statt der von wimboot injizierten Datei benutzt hat. Eine solche Kopie liegt nur noch auf Freigaben, die eine ältere Version gepatcht hat; **Re-patch SMB** in den Image-Eigenschaften entfernt sie. Zeige das Boot-Menü des Clients in der Vorschau an (siehe [Boot-Menü eines Clients in der Vorschau](clients.md#boot-menü-eines-clients-in-der-vorschau-ansehen)) und prüfe, dass der Windows-Abschnitt eine Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält und die Boot-Parameter des Images kein `rawwim` enthalten.
 
 Ein literal gebliebenes `{{VAR.<name>}}` bedeutet, dass weder der Client noch seine Gruppe diese Variable definiert oder der Name anders geschrieben ist (Namen sind case-sensitive). Jeder unaufgelöste Platzhalter wird beim Ausliefern geloggt, und die **Vorschau** im Editor listet sie für einen gewählten Client auf, bevor irgendetwas bootet.
 
@@ -690,7 +713,7 @@ Die remasterte ISO holt von genau der URL, die `prepare-iso` eingebacken hat. Pr
 - Für den bootenden Client muss eine autounattend-Datei aufgelöst werden: hänge eine ans Image (Image-Eigenschaften → Auto-Install), an den Client oder an seine Gruppe.
 - Zeige das Boot-Menü des Clients in der Vorschau an und prüfe, dass der Windows-Abschnitt die Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält. Fehlt sie, wurde für diese MAC keine autounattend-Datei aufgelöst.
 - Stelle sicher, dass die Boot-Parameter des Images kein `rawwim` enthalten; das verhindert, dass wimboot Dateien in WinPE injiziert.
-- `boot.wim` nach einem Bootimus-Upgrade neu patchen, damit `startnet.cmd` die injizierte Datei sucht: **Images** → **Patch SMB** (oder beim nächsten Boot wird automatisch neu gepatcht).
+- `boot.wim` nach einem Bootimus-Upgrade neu patchen, damit `startnet.cmd` die injizierte Datei sucht: **Images** → **Patch SMB**.
 - Erreichbarkeit der SMB-Freigabe vom Client prüfen (`net view \\<server>` aus WinPE); der Installer selbst kommt weiterhin von der Freigabe.
 
 ### "AutoUnattend.xml neither injected by wimboot nor staged on the share, running interactive setup"

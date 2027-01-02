@@ -196,7 +196,7 @@ Haz clic en **Move** en una réplica o ejecuta `bootimus mirror move debian big-
 
 Bootimus deja pequeños archivos de marca en cada ubicación. Si no están, por ejemplo porque el disco no está montado, las sincronizaciones se detienen con un error en vez de llenar el disco que hay debajo, y los equipos reciben un error hasta que el disco vuelve.
 
-Si el disco está montado ahora en otro sitio, cambia la ubicación con **Edit** o con `bootimus mirror location set big-disk /nueva/ruta`. Si se ha perdido, apunta la ubicación a una carpeta vacía con `--take-over` y vuelve a sincronizar. Se crean instantáneas nuevas, y hay que volver a promover los canales que no las siguen.
+Si el disco está montado ahora en otro sitio, cambia la ubicación con **Edit** o con `bootimus mirror location set big-disk /new/path`. Si se ha perdido, apunta la ubicación a una carpeta vacía con `--take-over` y vuelve a sincronizar. Se crean instantáneas nuevas, y hay que volver a promover los canales que no las siguen.
 
 ### Usar un NAS
 

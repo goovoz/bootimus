@@ -6,6 +6,7 @@ Comment netbooter des machines avec UEFI Secure Boot activé, sans toucher aux r
 
 - [Fonctionnement](#fonctionnement)
 - [Activer le support Secure Boot](#activer-le-support-secure-boot)
+- [Utiliser le pilote réseau du firmware](#utiliser-le-pilote-réseau-du-firmware)
 - [Booter des images](#booter-des-images)
 - [Ce qui marche et ce qui ne marche pas](#ce-qui-marche-et-ce-qui-ne-marche-pas)
 - [Avancé : bootloaders auto-signés pour NBD/NFS](#avancé--bootloaders-auto-signés-pour-nbdnfs)
@@ -23,6 +24,8 @@ Firmware (Secure Boot on, stock Microsoft keys)
       → autoexec.ipxe    fetched over TFTP; Bootimus generates it per client
         → boot menu      as normal
 ```
+
+Secure Boot vérifie les exécutables signés. Il n'authentifie ni `autoexec.ipxe` récupéré en TFTP, ni les menus récupérés en HTTP. Activer HTTPS pour l'interface d'administration ne sécurise pas le trafic de démarrage. Garde les services de démarrage sur un réseau de provisionnement de confiance.
 
 Quand tu bootes une image extraite, l'entrée de menu générée charge le kernel et l'initrd, puis chain-load le **shim signé Microsoft de la distro elle-même** depuis l'ISO extrait, via la commande `shim` d'iPXE. Ce shim vérifie la signature du kernel de la distro, ce qui complète la chaîne :
 
@@ -42,6 +45,45 @@ Bootimus détecte le shim automatiquement pendant l'extraction de l'ISO. La gard
 3. Si tu fais tourner un serveur DHCP externe, change son nom de bootfile UEFI en `ipxe-shimx64.efi` (et `ipxe-shimaa64.efi` pour les clients ARM64). Voir le [guide DHCP](dhcp.md).
 
 Les binaires iPXE officiels n'embarquent aucun script Bootimus ; ils s'appuient sur iPXE ≥ 2.0 qui récupère `autoexec.ipxe` via TFTP, servi par Bootimus. Garde le port UDP 69 accessible depuis les clients.
+
+## Utiliser le pilote réseau du firmware
+
+Si iPXE perd la connectivité réseau après avoir été téléchargé par le firmware,
+essaie le jeu facultatif `secureboot-official-snp`. Ses chargeurs signés « SNP
+seulement » utilisent le pilote réseau UEFI sur l'interface de démarrage au lieu
+de sonder les pilotes natifs des cartes réseau. Il a été [testé sur XCP-ng 8.3
+avec Secure Boot désactivé et activé](https://github.com/garybowers/bootimus/pull/257#issuecomment-6863686852),
+y compris des installations complètes d'Ubuntu.
+
+Sélectionne-le globalement dans **Bootloaders**, ou assigne-le à un client ou à un
+groupe. Le proxyDHCP intégré respecte ces assignations. Avec un DHCP externe,
+sélectionne le jeu globalement et annonce `ipxe-shimx64.efi` pour x86_64 ou
+`ipxe-arm64-shim.efi` pour ARM64. Pour une politique DHCP par client, utilise le
+chemin complet, par exemple
+`bootloader-sets/secureboot-official-snp/ipxe-shimx64.efi` ; changer un client
+dans la seule interface d'administration ne modifie pas la réponse d'un serveur
+DHCP externe.
+
+Certains firmwares n'exposent pas le chemin du shim et vont alors chercher
+`/ipxe.efi` à la racine TFTP ([signalement en amont](https://github.com/ipxe/ipxe/issues/1684)).
+Pour les clients x86_64 concernés, sélectionne le jeu SNP globalement. Une
+surcharge par client ou par groupe ne peut pas contrôler ce repli à la racine.
+Les clients ARM64 doivent conserver le chemin ; le repli à la racine est le
+chargeur x86_64.
+
+Le jeu contient les binaires `snponly.efi` signés, non modifiés, et les shims
+correspondants de l'[archive officielle iPXE v2.0.0](https://github.com/ipxe/ipxe/releases/tag/v2.0.0).
+Ils sont stockés sous `ipxe.efi` (x86_64) et `ipxe-arm64.efi` pour correspondre aux
+noms des shims. Bootimus fournit `autoexec.ipxe` comme d'habitude ; aucun script
+intégré ni signature locale n'est nécessaire. BIOS continue d'utiliser
+`undionly.kpxe`. La confiance HTTPS, les restrictions sur les caractères des mots
+de passe et les limites Secure Boot ci-dessous s'appliquent toujours.
+
+Pour rafraîchir ce jeu facultatif :
+
+```sh
+IPXE_DRIVER=snponly scripts/build-secureboot-official-set.sh
+```
 
 ## Booter des images
 
@@ -63,6 +105,8 @@ Les installs Windows bootent via le `wimboot` officiel signé Microsoft, inclus 
 | Images d'outils (ShredOS, memtest, …) | ❌ Kernels non signés |
 
 ## Avancé : bootloaders auto-signés pour NBD/NFS
+
+Pour un build facultatif d'iPXE moderne avec une confiance HTTPS propre à ton déploiement, voir l'[iPXE personnalisé](custom-ipxe.md). Ces chargeurs ne sont pas signés et ne remplacent pas le jeu signé décrit ici.
 
 La méthode de boot NBD charge le kernel de l'environnement de boot de Bootimus, qu'aucune CA publique ne signera. La méthode de boot NFS charge le kernel extrait de l'image elle-même, mais sans l'étape shim qu'utilise le boot kernel/initrd ; elle reste donc non supportée sous Secure Boot. Si tu en as besoin sous Secure Boot, construis un set auto-signé et enrôle ton certificat une fois sur chaque client :
 

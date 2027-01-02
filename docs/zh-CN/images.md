@@ -8,6 +8,8 @@
 - [校验和与更新通知](#校验和与更新通知)
 - [统一内核镜像 (UKI)](#统一内核镜像-uki)
 - [OpenBSD 与 NetBSD](#openbsd-与-netbsd)
+- [Omarchy](#omarchy)
+- [Windows 驱动包](#windows-驱动包)
 - [WinPE 与救援介质](#winpe-与救援介质)
 - [自定义引导脚本](#自定义引导脚本)
 - [Kernel 提取](#kernel-提取)
@@ -54,9 +56,12 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
 ```
+
+**注意** `filename` 参数是可选的。未提供时,从 `url` 参数推导。
 
 **监控进度**:
 ```bash
@@ -154,6 +159,12 @@ curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
+### 等待 ISO 的镜像
+
+[导入配置](deployment.md#新服务器上的-iso)后,镜像可能在其 ISO 就位之前就已存在。**Images** 页面会在表格上方列出它们,附带 **下载** 按钮、应将文件复制到的路径,以及 **全部准备**。在就绪之前它们不会出现在引导菜单中,扫描也会保留它们。
+
+Bootimus 会记住它下载的每个 ISO 的地址。可在镜像属性的 **下载地址** 下输入或修改;保存前会移除用户名、密码以及 `?` 之后的所有内容。
+
 ## 统一内核镜像 (UKI)
 
 统一内核镜像 (UKI) 是一个单独的 EFI 可执行文件,其中打包了 Linux 内核、它的 initrd 以及内核命令行。Bootimus 直接启动 UKI,无需提取。
@@ -191,6 +202,29 @@ OpenBSD 和 NetBSD 不是从 Linux 风格的内核和 initrd 引导的。它们�
 - NetBSD 的 `pxeboot_ia32.bin` 加载后会自行进行一次 DHCP 交换,并读取 DHCP 的 `filename` 字段来决定使用 NFS 还是 TFTP。如果那里没有 `tftp:` 前缀,它默认使用 NFS,而 Bootimus 并不为此提供 NFS。如果加载程序报告无法打开 `boot.cfg` 或内核,请在其提示符下输入 `boot tftp:bsd/<image>/netbsd-INSTALL.gz`,或在你的 DHCP 服务器上给 NetBSD 客户端设置 `filename "tftp:boot.cfg";`。OpenBSD 的加载程序始终使用 TFTP,无需这一步。
 - 按客户端的关联以 IP 地址为键,因此同一 NAT 地址后的两台客户端如果在 15 分钟内引导不同的 BSD 镜像,会收到相同的配置。
 - 尚未接入 BSD 安装程序的自动安装。安装程序仍然可以通过 HTTP 从提取出的 ISO 目录树获取安装集。
+
+## Omarchy
+
+Omarchy 安装程序直接从 ISO 读取软件包，因此 Bootimus 不会将其复制到内存，而是通过网络（NBD）将整个 ISO 连接到机器。请使用 **Get Images** 下载，或自行上传并提取。其余设置均已自动完成。
+
+- 机器必须能够访问服务器的 10809 端口。在 Docker 中，请使用 `-p 10809:10809/tcp` 发布该端口。
+- 请保持 `--nbd-enabled` 开启，并将 `--nbd-port` 保留为 10809。安装程序无法使用其他端口。
+- 必须关闭 Secure Boot，因为 Omarchy 的内核没有 Microsoft 签名。
+- 在副本服务器上，ISO 必须保存在副本服务器本地。
+
+Omarchy 官方仅在 BIOS 机器上测试此方式。通过 Bootimus 在 UEFI 下启动是新功能，欢迎[告诉我们](https://github.com/garybowers/bootimus/issues)结果。
+
+## Windows 驱动包
+
+打开一个 Windows 镜像并选择 **Drivers**。上传包含 INF 文件及其全部支持文件的 ZIP 包,并保留厂商的目录结构。每个 ZIP 最大 500 MiB,最多 10,000 个条目,解压后数据不超过 1 GiB。Bootimus 会检查压缩包,但驱动是否与硬件匹配、是否满足签名要求仍由 Windows 判断。
+
+同一个 ZIP 不能向同一镜像上传两次,即使使用不同的文件名。其他镜像可以使用同一个驱动包。请从列表中移除已有的重复项,然后应用更改。
+
+添加或移除驱动包后,请选择 **Apply changes**。仅上传或移除驱动包并不会改变引导镜像。该标签页会显示待处理、应用中、已应用或失败的状态,包括服务器重启后出现的失败。状态也可通过 `GET /api/drivers/status?imageId=...` 获取;`POST /api/drivers/rebuild?imageId=...` 在重建请求被接受时返回 HTTP 202。
+
+应用驱动需要已提取的 `sources/boot.wim`,且服务器上有 `wimtools`。Bootimus 从原始 WIM 备份重建,将各驱动包放在 `X:\drivers` 下的独立子目录中,并且只在重建成功后才替换当前使用的 WIM。移除最后一个驱动包会恢复原始内容。现有的 SMB 启动脚本会重新应用。如果较早的镜像没有原始备份,请在更改其已应用的驱动之前重新提取。
+
+要自动加载驱动,请配置 Windows SMB 并使用 **Patch SMB**。启动脚本会在连接安装共享之前加载驱动,并将同一目录传递给 Windows Setup。自定义 WinPE 介质需要自带加载驱动的脚本;没有 `sources/boot.wim` 的布局不受此驱动管理流程支持。
 
 ## WinPE 与救援介质
 
@@ -253,7 +287,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 - 脚本最多可包含 16 KiB 文本。
 - 不会自动添加自动安装参数。镜像需要时,请自行把 `{{AUTOINSTALL_URL}}` 传给安装程序。
 - 你定义的标签与菜单共用同一命名空间。请为它们加上有辨识度的前缀;`start`、`failed`、`local` 以及以 `iso`、`group` 或 `tool-` 开头的名称归 Bootimus 使用。
-- 在客户端所在行点击 **Preview Menu**,即可查看该客户端实际收到的脚本。
+- 在客户端所在行点击 **Preview Menu**,即可查看该客户端实际收到的脚本。参见[预览客户端的引导菜单](clients.md#预览客户端的引导菜单)。
 
 ## Kernel 提取
 
@@ -573,6 +607,7 @@ v0.1.62 之前的 Bootimus 版本也为 casper profile 提供过一行 `fetch=`�
 | 发行版 | Kernel 提取 | Netboot | 备注 |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  是 |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  是 |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  是 |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  是 |  N/A | `/isolinux/vmlinuz` |
 | **Debian(installer)** |  是 |  是 | `/install/vmlinuz` + netboot |

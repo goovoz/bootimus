@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -520,6 +521,10 @@ Set-DhcpServerv4OptionValue -PolicyName "BIOS" -OptionId 67 -Value "undionly.kpx
 Jede Zeile zeigt außerdem die Quelladresse, das Relay (`giaddr`), wenn ein DHCP-Relay den Request weitergeleitet hat, die Architektur des Clients, die rohe Vendor-Class, ob Option 43 für diesen Client weggelassen wurde und ob die Firmware-Stufe des Raspberry Pi erkannt wurde. Bekannte Clients werden ihren Namen zugeordnet. **Start Live** aktualisiert die Tabelle alle zwei Sekunden; **Clear** leert den Verlauf. Dieselben Daten liefert `GET /api/proxydhcp/events`.
 
 Taucht ein Client auf dieser Seite nie auf, erreichen seine Broadcasts Bootimus gar nicht erst: prüfe das gebundene Interface (`--bind-interface`), VLANs und die DHCP-Relay-Konfiguration. Erscheint er mit einer Antwort und bootet trotzdem nicht, akzeptiert die Firmware das Angebot nicht; siehe den nächsten Abschnitt.
+
+### Adresse auf UDP/67 bereits belegt
+
+`proxyDHCP: failed to start: listen UDP/67: bind: address already in use` bedeutet, dass ein anderer DHCP-Server den Port belegt, typischerweise dnsmasq von libvirt (`virbr0`), die Verbindungsfreigabe des NetworkManager oder Docker Desktop. Finde ihn mit `ss -lunp 'sport = :67'`. Bootimus bindet den Socket an ein Interface, wenn `--bind-interface <nic>` (oder `bind_interface` in der Config, `BOOTIMUS_BIND_INTERFACE` in der Umgebung) gesetzt ist, und Linux lässt zwei Server den Port teilen, wenn jeder an ein anderes Interface gebunden ist. Richte Bootimus also auf deine LAN-Netzwerkkarte aus und lass den anderen Server in Ruhe. Für einen schnellen Test kannst du den anderen Server auch stoppen (zum Beispiel `virsh net-destroy default`).
 
 ### Client erhält kein DHCP-Offer
 

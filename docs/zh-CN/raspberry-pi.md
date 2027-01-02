@@ -66,9 +66,13 @@ Pi EEPROM/bootcode netboot (no SD card)
 
 未被覆盖的内容都会回退到内嵌资源。序列号是在 Pi 上执行 `cat /proc/cpuinfo` 得到的 8 位十六进制值,开发板首次尝试网络引导时也会出现在 Bootimus 的 TFTP 日志里。
 
+如果 UEFI 显示网络接口的地址为 `00:00:00:00:00:00`,请在 TFTP 日志中检查设备树文件,并查看全局和按板的覆盖文件。旧的 `RPI_EFI_4.fd` 或 `config.txt` 覆盖文件会优先于更新后的内嵌文件。为测试而移除覆盖文件之前,请先保留一份副本。
+
 ## 限制
 
 - **仅支持有线以太网** — Pi 固件无法通过 WiFi 网络引导。
 - **UEFI 设置不会持久保存。** 网络引导的固件没有可写的变量存储,因此它总是以 pftf 默认值启动 — 包括 Pi 4 上默认的 3 GB 内存限制。如果你的操作系统需要全部内存,请构建一个关闭该限制的 `RPI_EFI.fd`,并将其作为覆盖文件放入。
 - **不支持 Pi 5**,直到其 EDK2 移植成熟为止;任何没有 UEFI 固件的开发板同理。
 - 这些资源通过 `scripts/build-raspberrypi-assets.sh` 刷新,该脚本会锁定 [pftf](https://github.com/pftf/RPi4) UEFI 发布版并校验其校验和。它打包的 Broadcom 引导 blob 仅授权用于 Raspberry Pi 设备(`LICENCE.broadcom.txt` 随附)。
+
+内嵌的版本是 Pi 3 v1.52 和 Pi 4 v1.53。构建脚本通过 `RPI3_VERSION` / `RPI3_SHA256` 和 `RPI4_VERSION` / `RPI4_SHA256` 分别固定每个系列的版本。

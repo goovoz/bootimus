@@ -10,6 +10,7 @@
 - [支持的格式](#支持的格式)
 - [文件库](#文件库)
 - [挂载文件](#挂载文件)
+- [引导时选择 Windows 应答文件](#引导时选择-windows-应答文件)
 - [解析顺序](#解析顺序)
 - [占位符](#占位符)
 - [变量](#变量)
@@ -76,6 +77,24 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 **密码。** 文件包含安装程序所需的内容:Linux 为密码哈希,Windows 为可读取的密码和产品密钥。Bootimus 会在列表中标记这些文件。只要文件处于挂载状态,机器无需登录即可获取,因此网络中的任何人都能读取。配置中的安装设置只在安装进行期间提供;如果不需要编辑文件,请优先使用它们。
 
 **在另一台服务器上。** 保存的设置由 `data/secrets.key` 保护。没有该密钥时文件仍可使用,但只能在 **原始文件** 中编辑。
+
+## 引导时选择 Windows 应答文件
+
+要为一个 Windows ISO 提供多种配置:
+
+1. 在 **Auto-Install** 中添加 XML 应答文件。
+2. 打开镜像属性,选择 **Auto-Install**,在 **Windows answer files offered at boot** 下勾选文件。
+3. 选择 **保存属性**。此后在 iPXE 中选择该镜像会打开应答文件菜单。
+
+现有的默认文件仍然可选,包括客户端、组和部署配置的覆盖。选择其他文件只对本次引导生效,不会更改任何已保存的默认值。占位符和安装回调的工作方式与之前相同。
+
+客户端和客户端组的编辑表单中有同样的复选框列表。非空的客户端列表会替换组和镜像的列表;否则组列表优先于镜像列表。空列表表示继承。如果任何级别都没有列表,现有的自动行为保持不变。
+
+配置了列表后,会等待明确的选择,包括下次引导动作和部署配置引导。没有超时。按 Escape 或选择 **Back to boot menu** 可取消;缺失或已撤下的备选文件会使引导停止,而不是加载另一个配置。菜单密码和镜像密码仍在选择器之前生效。
+
+此功能要求使用 Windows 内核/wimboot 引导,每个列表最多提供 32 个 XML 文件。它不会给 `boot.wim` 打补丁,也不会更改 SMB 回退文件。Windows SMB 启动使用由 wimboot 注入的所选文件;自定义 WinPE 启动过程也必须读取这个注入的 `AutoUnattend.xml`。使用该选择器前请先升级副本。
+
+镜像、客户端和客户端组 API 接受 `auto_install_choices`,即由文件库路径组成的数组,例如 `["windows/desktop.xml", "windows/kiosk.xml"]`。发送 `[]` 可清空列表。引导请求携带一个不透明的 `choice` 标识符,并对照当前列表进行检查;它们无法选择任意的文件库路径。
 
 ## 支持的格式
 
@@ -279,7 +298,7 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/autoinstall-fi
 
 每个占位符都会先被替换为无害的占位值,因此 `hostname: {{HOSTNAME}}` 可以通过,尽管单独的 `{{HOSTNAME}}` 本身不是有效的 YAML。校验失败返回 `400`,附带解析器的消息以及(解析器提供时的)行号;编辑器会在内容下方内联显示,并提供 **仍然保存**,供你比解析器更清楚的情况使用(例如一个故意写成片段的文件)。通过 API,在保存请求体中传 `"force": true`,或在上传时以 multipart 字段传 `force=true`,即可跳过检查。
 
-替换发生在无人值守安装端点上,因此对所有格式都生效。Windows 的 `autounattend.xml` 同样会按正在引导的客户端渲染,因为 wimboot 在引导时正是从该端点获取它(见 [Windows 注意事项](#windows-注意事项));只有那里描述的未渲染 SMB 回退副本会绕过替换。
+替换发生在无人值守安装端点上,因此对所有格式都生效。Windows 的 `autounattend.xml` 同样会按正在引导的客户端渲染,因为 wimboot 在引导时正是从该端点获取它(见 [Windows 注意事项](#windows-注意事项))。含占位符的模板绝不会作为共享的 SMB 回退文件暂存。
 
 ## 示例
 
@@ -575,16 +594,20 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/installs?limit
 
 ## Windows 注意事项
 
+SMB 共享名包含完整 ISO 文件名的哈希值,用于区分标点、大小写和长名称。从使用不带哈希的共享名的版本升级后,请在引导每个 Windows 镜像之前对它执行 **Images → Patch SMB**。这会更新内嵌在 `boot.wim` 中的共享路径;镜像属性会将旧补丁标记为需要重新打补丁。
+
 Windows 镜像通过 [wimboot](https://ipxe.org/wimboot) 引导,它会把 iPXE 脚本中每个额外的 `initrd` 文件注入 WinPE 的 RAM 盘。Bootimus 借此按客户端分发无人值守安装文件:
 
 1. 当正在引导的客户端解析到某个 autounattend 文件时(按常规的[解析顺序](#解析顺序):客户端、然后客户端组、然后镜像),生成的 iPXE 引导段会在 `boot.wim` 之前加入 `initrd http://<server>:<port>/autoinstall/<iso>?mac=<mac> AutoUnattend.xml`。
 2. 无人值守安装端点用该客户端的占位符渲染文件,与 Linux 安装程序完全一致。
 3. wimboot 把文件放在 WinPE 内的 `X:\Windows\System32\AutoUnattend.xml`。
-4. 打过补丁的 `startnet.cmd` 在那里找到它,并以 `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml` 启动 Setup。
+4. 打过补丁的 `startnet.cmd` 会将该路径记录到 `HKLM\SYSTEM\Setup\UnattendFile`,供在 WinPE 中查找应答文件的脚本使用,然后启动 `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`。
 
 由于文件是按客户端解析和渲染的,按客户端和按客户端组的覆盖以及 `{{HOSTNAME}}` 之类的占位符在 Windows 上和其他地方一样有效。引导参数仍会传给 wimboot;请避免 `rawwim`,它会关闭文件注入。
 
-**SMB 回退。** 当为一个在镜像级别挂载了 autounattend 文件的镜像打补丁 `boot.wim` 时,Bootimus 还会把该文件以未渲染的形式作为 `AutoUnattend.xml` 暂存到该镜像的 SMB 共享上。只有当 wimboot 没有注入任何文件时,例如客户端通过 Bootimus iPXE 菜单之外的其他途径引导了打过补丁的 `boot.wim`,`startnet.cmd` 才会把它复制到 `X:\AutoUnattend.xml`。该回退没有占位符替换,也没有按客户端或按客户端组的覆盖:其中的占位符会原样传给 Setup。
+**SMB 回退。** 只有当镜像的应答文件不含任何占位符时,打补丁操作才会将其作为 `AutoUnattend.xml` 暂存到该镜像的 SMB 共享上。只有在 wimboot 没有注入应答文件时,`startnet.cmd` 才使用这份静态副本。`{{HOSTNAME}}` 或 `{{VAR.role}}` 之类的模板必须经由按客户端的端点提供;重新打补丁会删除任何旧的共享副本。禁用或清除镜像的应答文件,也会在下次打补丁时删除旧副本。
+
+升级后,请对现有的 Windows SMB 镜像执行一次 **Images → Patch SMB**,以更新 `startnet.cmd` 并删除旧的模板副本。之后对模板的修改会在下次引导时生效,无需重新打补丁。静态回退文件的更改仍然需要重新打补丁。
 
 如果任何级别都没有挂载 autounattend 文件,Setup 会和以前一样以交互模式运行。
 
@@ -667,7 +690,7 @@ POST /autoinstall/<image-filename>                       # Proxmox VE (JSON syst
 
 `{{HOSTNAME}}` 在已安装系统中显示为字面字符串,意味着文件在替换运行之前就被分发了 — 通常是因为客户端仅通过 IP 启动而请求未携带 `mac` 查询参数。确认引导菜单生成的 URL 形如 `/autoinstall/<iso>?mac=<mac>` 或 `/autoinstall/<iso>/mac/<mac>/`。
 
-在 Windows 上,占位符按字面输出意味着 Setup 使用了 SMB 共享上暂存的未渲染副本,而不是 wimboot 注入的文件。预览该客户端的引导菜单(见[预览客户端的引导菜单](clients.md#previewing-a-clients-boot-menu)),检查 Windows 段中是否包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行,并确认镜像的引导参数中没有 `rawwim`。
+在 Windows 上,占位符按字面输出意味着 Setup 使用了 SMB 共享上暂存的未渲染副本,而不是 wimboot 注入的文件。只有旧版本修补过的共享中才会留有此类副本；镜像属性中的 **Re-patch SMB** 会将其删除。预览该客户端的引导菜单(见[预览客户端的引导菜单](clients.md#预览客户端的引导菜单)),检查 Windows 段中是否包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行,并确认镜像的引导参数中没有 `rawwim`。
 
 `{{VAR.<name>}}` 保持字面值,意味着客户端及其组都没有定义该变量,或者名称拼写不同(名称区分大小写)。每个未解析的占位符都会在分发文件时记录到日志,编辑器的 **预览** 也会在引导前针对所选客户端列出它们。
 
@@ -690,7 +713,7 @@ Served auto-install script for ... (source: client:..., type: ..., size: ...)
 - 正在引导的客户端必须能解析到一个 autounattend 文件:把它挂载到镜像(镜像属性 → Auto-Install)、客户端或其所属客户端组。
 - 预览该客户端的引导菜单,确认 Windows 段包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行。若没有,说明该 MAC 没有解析到任何 autounattend 文件。
 - 确保镜像的引导参数中没有 `rawwim`;它会阻止 wimboot 向 WinPE 注入文件。
-- 升级 Bootimus 后重新打补丁 `boot.wim`,让 `startnet.cmd` 知道去查找注入的文件:**Images** → **Patch SMB**(或下次启动时会自动重新打补丁)。
+- 升级 Bootimus 后重新打补丁 `boot.wim`,让 `startnet.cmd` 知道去查找注入的文件:**Images** → **Patch SMB**。
 - 确认 SMB 共享在客户端可达(在 WinPE 中执行 `net view \\<server>`);安装程序本身仍来自共享。
 
 ### "AutoUnattend.xml neither injected by wimboot nor staged on the share, running interactive setup"

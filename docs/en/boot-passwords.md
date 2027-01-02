@@ -20,7 +20,7 @@ The UI and API reject incompatible password changes without altering existing pr
 
 ## Set or remove a password
 
-In **Boot Menu**, set the optional global password. In an image's properties, set its optional image password. Both are disabled by default. Leave a password field blank to keep its current value; select **Remove** to disable protection. Setting a password requires opening the admin interface over HTTPS.
+In **Boot Menu**, set the optional global password. In an image's properties, set its optional image password. Both are disabled by default. Leave a password field blank to keep its current value; select **Remove the boot menu password** or **Remove the image password** to disable protection. Setting a password requires opening the admin interface over HTTPS.
 
 - A global password is required before entering the network-boot menu. Local boot remains available without it.
 - An image password is requested when that image is selected. Without a global password, the menu remains browsable.
