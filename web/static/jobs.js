@@ -71,6 +71,8 @@ async function refreshJobs(quietly = false) {
     if (!quietly) {
         renderJobs();
         renderImageDownloads();
+        renderWaitingImages();
+        renderNodeImages();
     }
     scheduleJobs(jobList.some(jobActive) ? JOBS_BUSY_INTERVAL : JOBS_IDLE_INTERVAL);
 }
@@ -140,8 +142,9 @@ function dismissJobNotices() {
 async function refreshPagesAfter(finished) {
     if (!jobsLoaded || autoUpdatesPaused()) return;
     const kinds = new Set(finished.map(job => job.kind));
-    if (kinds.has('image_download') || kinds.has('boot_files') || kinds.has('netboot_files')) await loadImages();
+    if (kinds.has('image_download') || kinds.has('boot_files') || kinds.has('imported_image') || kinds.has('netboot_files')) await loadImages();
     if (kinds.has('tool_download') && document.querySelector('.nav-item.active')?.dataset.tab === 'tools') loadTools();
+    if (kinds.has('node_image_download')) await loadNodeImages();
 }
 
 function jobKind(job) {

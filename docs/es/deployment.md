@@ -45,14 +45,16 @@ open http://localhost:8081
 
 ```bash
 # Download binary
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x bootimus-linux-amd64
 
 # Create data directory
 mkdir -p data
 
 # Run (SQLite mode - no database required)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Admin panel: http://localhost:8081
 # Admin password shown in startup logs
@@ -209,13 +211,15 @@ curl http://192.168.1.100:8081
 
 ```bash
 # Download binary for your architecture
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 
 # Make executable
-chmod +x bootimus-amd64
+chmod +x bootimus-linux-amd64
 
 # Move to system location
-sudo mv bootimus-amd64 /usr/local/bin/bootimus
+sudo mv bootimus-linux-amd64 /usr/local/bin/bootimus
 
 # Create data directory
 sudo mkdir -p /opt/bootimus/data
@@ -335,12 +339,58 @@ curl -H "Authorization: Bearer $TOKEN" -F backup=@bootimus-backup.tar.gz \
 El archivo se valida (tar gzip, sin rutas absolutas ni `..`, sin enlaces simbólicos, una base de datos en el nivel superior, límite de 2 GiB) y se desempaqueta en `<data_dir>/.restore-pending/`. Nada cambia mientras Bootimus está en ejecución: la base de datos en uso no se puede sustituir bajo un servidor activo. La restauración se aplica la próxima vez que Bootimus arranca, antes de abrir la base de datos:
 
 1. **SQLite**: el `bootimus.db` actual se renombra a `bootimus.db.pre-restore` (sustituyendo cualquier copia anterior), se eliminan los archivos WAL y journal, y la base de datos restaurada ocupa su lugar.
-2. **PostgreSQL**: el volcado se reproduce con `psql` contra la base de datos configurada. `psql` debe estar en el `PATH`; la imagen Docker incluye `postgresql-client`, las instalaciones standalone lo necesitan junto a `pg_dump`. El tipo de copia debe coincidir con la base de datos configurada, así que una copia SQLite no se puede restaurar en un despliegue PostgreSQL.
+2. **PostgreSQL**: el volcado se reproduce con `psql` contra la base de datos configurada. `psql` debe estar en el `PATH`; la imagen Docker incluye `postgresql-client`, las instalaciones standalone lo necesitan junto a `pg_dump`. El tipo de copia debe coincidir con la base de datos configurada, así que una copia SQLite no se puede restaurar en un despliegue PostgreSQL. El volcado se revisa al subirlo y antes de restaurarlo, y se rechaza si contiene algo distinto de las tablas, los datos y los ajustes que escribe `pg_dump`, como un comando de `psql` o una función.
 3. El resto de archivos (sets de bootloaders, archivos de autoinstalación, archivos personalizados, paquetes de drivers) se copian sobre el directorio de datos. Los archivos existentes con el mismo nombre se sustituyen; los archivos que no están en la copia se dejan como están.
 
 Si algún paso falla, Bootimus registra el error y sale sin arrancar, y la restauración preparada se deja en su sitio para que puedas corregir la causa (por ejemplo un `psql` ausente) y arrancar de nuevo. Elimina `<data_dir>/.restore-pending/` a mano, o usa **Cancel** en la página Settings antes de reiniciar, para abandonar una restauración.
 
 La página Settings muestra un aviso **Restore staged** hasta que se produce el reinicio. `GET /api/backup/import` informa de lo mismo, y `DELETE /api/backup/import` la descarta.
+
+### Guardar la configuración en control de versiones
+
+Una copia de seguridad es una copia completa del servidor, pero binaria. Para guardar tus ajustes como texto, por ejemplo en Git, expórtalos en un único archivo YAML:
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+El comando guarda el archivo en la ruta que indiques y sustituye el existente. El servidor puede seguir en marcha. En la interfaz de administración, **Settings → Archivo de configuración → Exportar configuración** descarga el mismo archivo como `bootimus-export.yaml`, igual que `GET /api/config/export`. El archivo tiene un orden fijo y no lleva marcas de tiempo, así que dos exportaciones solo difieren donde difiere la configuración. Bootimus no ejecuta Git: haz el commit como prefieras.
+
+**En el archivo**: el menú de arranque y sus submenús, imágenes, destinos SAN, perfiles de despliegue, grupos de clientes, clientes estáticos, reglas de registro, programaciones, herramientas, tus propios perfiles de distribución, réplicas de paquetes y mantenimiento.
+
+**Nunca en el archivo**: usuarios, secretos de dos factores, tokens de API, contraseñas de BMC, CHAP y arranque, las contraseñas de cuentas y claves de producto de los perfiles de despliegue, y el webhook. La lista `secrets_omitted`, al final, indica lo que se ha omitido. Tampoco están los clústeres de Kubernetes, las imágenes de nodo, las ISO, los archivos subidos ni los clientes descubiertos.
+
+> [!WARNING]
+> El texto que hayas escrito tú se exporta tal cual. Si pusiste una contraseña en un parámetro de arranque, un script de arranque, una variable, un comando final o una URL, estará en el archivo. Los archivos de instalación automática suelen contener contraseñas, por lo que se omiten salvo que añadas `--include-auto-install` o marques la casilla.
+
+Para leer un archivo, usa **Settings → Archivo de configuración → Revisar importación**, o bien:
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- Ves cada cambio antes de aplicarlo. Si algo del archivo está mal, no se cambia nada.
+- Las contraseñas guardadas en el servidor se conservan. Después, Bootimus enumera las que aún debes introducir y las ISO y otros archivos que faltan. Hasta entonces, las imágenes y los menús con contraseña de arranque siguen bloqueados y los perfiles no instalan equipos.
+- Los elementos que no están en el archivo se mantienen, salvo que añadas `--prune` o marques la casilla para eliminarlos. Una sección que falta en el archivo no se toca. Las réplicas de paquetes, las herramientas integradas o descargadas, los equipos de un clúster de Kubernetes y las imágenes cuya ISO está en el servidor nunca se eliminan.
+- En un script, añade `--yes` para aplicar los cambios sin preguntar.
+- Tras importar desde la línea de comandos, reinicia el servidor si está en marcha para que las programaciones y las réplicas usen los nuevos ajustes. Importar desde la interfaz de administración no requiere reinicio.
+
+#### Las ISO en un servidor nuevo
+
+Las ISO son demasiado grandes para el archivo, así que este solo las describe: nombre, ajustes de arranque, suma SHA-256 y dirección de descarga. Bootimus recuerda la dirección de cada ISO que descarga. Para una que subiste o copiaste, introdúcela en **Dirección de descarga**, en las propiedades de la imagen. Los nombres de usuario, las contraseñas y todo lo que sigue a un `?` se quitan de la dirección antes de guardarla.
+
+Después de importar, el diálogo y la página **Images** muestran las ISO que faltan. Para cada una puedes:
+
+- pulsar **Descargar**, tras cambiar la dirección si ya no funciona
+- o copiar el archivo en la ruta indicada, pulsar **Volver a mirar** y después **Comprobar y extraer**
+
+**Preparar todas** lo hace con todas las imágenes que tienen una dirección o un archivo copiado. En la línea de comandos, añade `--download-isos`: el servidor en marcha empieza en menos de 15 segundos, o la próxima vez que se inicie.
+
+Bootimus compara cada archivo con la suma, extrae sus archivos de arranque y conserva los ajustes de arranque importados. Los archivos netboot de Debian y Kali se descargan de nuevo si el servidor anterior los tenía. Hasta que una imagen está lista, no aparece en el menú de arranque y un escaneo no la elimina.
+
+> [!NOTE]
+> Las distribuciones retiran las versiones antiguas y los enlaces de descarga de Windows caducan, así que algunas direcciones dejan de funcionar. Si el archivo no es el mismo, Bootimus no lo usa salvo que pulses **Usarla de todos modos**. Las ISO subidas o copiadas antes de la versión 0.2.2 no tienen suma en el archivo, salvo que las hayas verificado. Las que se descargaron antes de esa versión no tienen dirección, así que introdúcela tú.
 
 ## Proteger la interfaz admin
 

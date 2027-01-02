@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,8 +23,27 @@ type SQLiteStore struct {
 	db *gorm.DB
 }
 
+func limitDatabaseAccess(path string) error {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Chmod(path+suffix, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Cannot limit access to the database file %s: %v", path+suffix, err)
+		}
+	}
+	return nil
+}
+
 func NewSQLiteStore(dataDir string) (*SQLiteStore, error) {
 	dbPath := filepath.Join(dataDir, "bootimus.db")
+	if err := limitDatabaseAccess(dbPath); err != nil {
+		return nil, fmt.Errorf("failed to create SQLite database: %w", err)
+	}
 
 	db, err := gorm.Open(sqlite.Open(dbPath+sqliteOptions), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
@@ -36,7 +56,7 @@ func NewSQLiteStore(dataDir string) (*SQLiteStore, error) {
 }
 
 func (s *SQLiteStore) AutoMigrate() error {
-	if err := s.db.AutoMigrate(&models.User{}, &models.ClientGroup{}, &models.NodeImage{}, &models.Cluster{}, &models.Client{}, &models.ImageGroup{}, &models.Image{}, &models.BootLog{}, &models.CustomFile{}, &models.DriverPack{}, &models.MenuTheme{}, &models.BootTool{}, &models.HardwareInventory{}, &models.DistroProfile{}, &models.WebhookConfig{}, &models.ScheduledTask{}, &models.AuditLog{}, &models.HousekeepingSettings{}, &models.SANTarget{}, &models.DeploymentProfile{}, &models.EnrolmentRule{}, &models.PackageMirror{}, &models.PackageLocation{}, &models.PackageSnapshot{}, &models.PackageChannel{}, &models.PackagePin{}, &models.DiskImage{}, &models.DiskJob{}, &models.APIToken{}, &models.InstallRecord{}, &models.ReplicaState{}, &models.Job{}, &models.JobDismissal{}); err != nil {
+	if err := s.db.AutoMigrate(schemaModels()...); err != nil {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
@@ -174,27 +194,6 @@ func (s *SQLiteStore) GetClientImages(mac string) ([]string, error) {
 		return nil, err
 	}
 	return client.AllowedImages, nil
-}
-
-func (s *SQLiteStore) SaveHardwareInventory(inv *models.HardwareInventory) error {
-	if inv.MACAddress != "" {
-		var client models.Client
-		if err := s.db.Where("mac_address = ?", inv.MACAddress).First(&client).Error; err == nil {
-			inv.ClientID = &client.ID
-		} else {
-			client = models.Client{
-				MACAddress:       inv.MACAddress,
-				Enabled:          true,
-				ShowPublicImages: true,
-				Static:           false,
-			}
-			if err := s.db.Create(&client).Error; err == nil {
-				inv.ClientID = &client.ID
-				log.Printf("Storage: Auto-created dynamic client for MAC %s", inv.MACAddress)
-			}
-		}
-	}
-	return s.db.Create(inv).Error
 }
 
 func (s *SQLiteStore) GetLatestHardwareInventory(mac string) (*models.HardwareInventory, error) {

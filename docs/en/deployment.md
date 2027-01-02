@@ -45,14 +45,16 @@ open http://localhost:8081
 
 ```bash
 # Download binary
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
-chmod +x bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x bootimus-linux-amd64
 
 # Create data directory
 mkdir -p data
 
 # Run (SQLite mode - no database required)
-./bootimus-amd64 serve
+./bootimus-linux-amd64 serve
 
 # Admin panel: http://localhost:8081
 # Admin password shown in startup logs
@@ -209,13 +211,15 @@ curl http://192.168.1.100:8081
 
 ```bash
 # Download binary for your architecture
-wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/bootimus-linux-amd64
+wget https://github.com/garybowers/bootimus/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 
 # Make executable
-chmod +x bootimus-amd64
+chmod +x bootimus-linux-amd64
 
 # Move to system location
-sudo mv bootimus-amd64 /usr/local/bin/bootimus
+sudo mv bootimus-linux-amd64 /usr/local/bin/bootimus
 
 # Create data directory
 sudo mkdir -p /opt/bootimus/data
@@ -335,12 +339,58 @@ curl -H "Authorization: Bearer $TOKEN" -F backup=@bootimus-backup.tar.gz \
 The archive is validated (gzip tar, no absolute or `..` paths, no symbolic links, a database at the top level, 2 GiB limit) and unpacked into `<data_dir>/.restore-pending/`. Nothing changes while Bootimus is running: the live database cannot be swapped under an active server. The restore is applied the next time Bootimus starts, before the database is opened:
 
 1. **SQLite**: the current `bootimus.db` is renamed to `bootimus.db.pre-restore` (replacing any older copy), WAL and journal files are removed, and the restored database takes its place.
-2. **PostgreSQL**: the dump is replayed with `psql` against the configured database. `psql` must be on `PATH`; the Docker image ships `postgresql-client`, standalone installs need it alongside `pg_dump`. The backup kind must match the configured database, so a SQLite backup cannot be restored into a PostgreSQL deployment.
+2. **PostgreSQL**: the dump is replayed with `psql` against the configured database. `psql` must be on `PATH`; the Docker image ships `postgresql-client`, standalone installs need it alongside `pg_dump`. The backup kind must match the configured database, so a SQLite backup cannot be restored into a PostgreSQL deployment. The dump is read first, both on upload and before the restore, and refused if it holds anything other than the tables, data and settings `pg_dump` writes, such as a `psql` command or a function.
 3. The remaining files (bootloader sets, auto-install files, custom files, driver packs) are copied over the data directory. Existing files with the same name are replaced; files that are not in the backup are left alone.
 
 If any step fails Bootimus logs the error and exits without starting, and the staged restore is left in place so you can fix the cause (for example a missing `psql`) and start again. Remove `<data_dir>/.restore-pending/` by hand, or use **Cancel** in the Settings page before restarting, to abandon a restore.
 
 The Settings page shows a **Restore staged** notice until the restart happens. `GET /api/backup/import` reports the same, and `DELETE /api/backup/import` discards it.
+
+### Keeping the configuration in version control
+
+A backup is a complete copy of the server, but a binary one. To keep your settings as text, for example in Git, export them as one YAML file:
+
+```bash
+bootimus config export /srv/bootimus-config/bootimus-export.yaml
+```
+
+The command saves the file to the path you give, and replaces an existing one. The server can keep running. In the admin interface, **Settings → Configuration File → Export Configuration** downloads the same file as `bootimus-export.yaml`, and so does `GET /api/config/export`. The file has a fixed order and no timestamps, so two exports differ only where the configuration does. Bootimus does not run Git itself: commit the file however you like.
+
+**In the file**: the boot menu and its submenus, images, SAN targets, deployment profiles, client groups, static clients, enrolment rules, schedules, tools, your own distro profiles, package mirrors and housekeeping.
+
+**Never in the file**: users, two-factor secrets, API tokens, BMC, CHAP and boot passwords, the account passwords and product keys of deployment profiles, and the webhook. The list `secrets_omitted` at the end names those that were left out. Kubernetes clusters, node images, ISOs, uploaded files and discovered clients are not in the file either.
+
+> [!WARNING]
+> Text that you wrote yourself is exported as it is. If you put a password in a boot parameter, a boot script, a variable, a final command or a URL, it is in the file. Auto-install files often contain passwords, so they are left out unless you add `--include-auto-install` or tick the box.
+
+To read a file back, use **Settings → Configuration File → Review Import**, or:
+
+```bash
+bootimus config import bootimus-export.yaml --dry-run
+bootimus config import bootimus-export.yaml
+```
+
+- You see every change before it is applied. If anything in the file is wrong, nothing is changed.
+- Passwords that are saved on the server are kept. Afterwards, Bootimus lists the ones you still have to enter, and the ISOs and other files that are missing. Until you enter them, images and menus with a boot password stay locked, and profiles do not install machines.
+- Items that are not in the file stay, unless you add `--prune` or tick the box to delete them. A section that is missing from the file is left alone altogether. Package mirrors, built-in and downloaded tools, machines in a Kubernetes cluster and images whose ISO is on the server are never deleted.
+- In a script, add `--yes` to apply the changes without a question.
+- After an import on the command line, restart a running server so that schedules and mirrors use the new settings. An import in the admin interface needs no restart.
+
+#### ISOs on a new server
+
+ISOs are too large for the file, so it only describes them: name, boot settings, SHA-256 checksum and download address. Bootimus remembers the address of every ISO it downloads. For one that you uploaded or copied, enter it under **Download address** in the image properties. User names, passwords and everything after a `?` are removed from the address before it is saved.
+
+After an import, the dialog and the **Images** page list the ISOs that are missing. For each one you can:
+
+- click **Download**, after changing the address if it no longer works
+- or copy the file to the path shown, click **Look Again** and then **Check and Extract**
+
+**Prepare All** does this for every image that has an address or a copied file. On the command line, add `--download-isos`: the running server picks up the work within 15 seconds, or when it next starts.
+
+Bootimus compares each file with the checksum, extracts its boot files and keeps the imported boot settings. Debian and Kali netboot files are downloaded again if the old server had them. Until an image is ready, it stays out of the boot menu, and a scan does not remove it.
+
+> [!NOTE]
+> Distributions remove old releases, and Windows download links expire, so some addresses stop working. If the file you get is not the same one, Bootimus does not use it unless you click **Use It Anyway**. ISOs that were uploaded or copied before version 0.2.2 have no checksum in the file unless you verified them. ISOs downloaded before that version have no address in it, so enter it yourself.
 
 ## Securing the Admin Interface
 

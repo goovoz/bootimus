@@ -121,41 +121,7 @@ func quoteIdentifier(name string) string {
 func (s *PostgresStore) AutoMigrate() error {
 	log.Println("Running PostgreSQL database migrations...")
 
-	if err := s.db.AutoMigrate(
-		&models.User{},
-		&models.ClientGroup{},
-		&models.NodeImage{},
-		&models.Cluster{},
-		&models.Client{},
-		&models.ImageGroup{},
-		&models.Image{},
-		&models.BootLog{},
-		&models.CustomFile{},
-		&models.DriverPack{},
-		&models.MenuTheme{},
-		&models.BootTool{},
-		&models.HardwareInventory{},
-		&models.DistroProfile{},
-		&models.WebhookConfig{},
-		&models.HousekeepingSettings{},
-		&models.ScheduledTask{},
-		&models.AuditLog{},
-		&models.DiskImage{},
-		&models.DiskJob{},
-		&models.APIToken{},
-		&models.InstallRecord{},
-		&models.ReplicaState{},
-		&models.SANTarget{},
-		&models.DeploymentProfile{},
-		&models.EnrolmentRule{},
-		&models.PackageMirror{},
-		&models.PackageLocation{},
-		&models.PackageSnapshot{},
-		&models.PackageChannel{},
-		&models.PackagePin{},
-		&models.Job{},
-		&models.JobDismissal{},
-	); err != nil {
+	if err := s.db.AutoMigrate(schemaModels()...); err != nil {
 		return err
 	}
 
@@ -764,27 +730,6 @@ func (s *PostgresStore) GetBootLogsByMAC(macAddress string, limit int) ([]models
 		return nil, err
 	}
 	return logs, nil
-}
-
-func (s *PostgresStore) SaveHardwareInventory(inv *models.HardwareInventory) error {
-	if inv.MACAddress != "" {
-		var client models.Client
-		if err := s.db.Where("mac_address = ?", inv.MACAddress).First(&client).Error; err == nil {
-			inv.ClientID = &client.ID
-		} else {
-			client = models.Client{
-				MACAddress:       inv.MACAddress,
-				Enabled:          true,
-				ShowPublicImages: true,
-				Static:           false,
-			}
-			if err := s.db.Create(&client).Error; err == nil {
-				inv.ClientID = &client.ID
-				log.Printf("Storage: Auto-created dynamic client for MAC %s", inv.MACAddress)
-			}
-		}
-	}
-	return s.db.Create(inv).Error
 }
 
 func (s *PostgresStore) GetLatestHardwareInventory(mac string) (*models.HardwareInventory, error) {

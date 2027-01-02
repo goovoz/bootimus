@@ -96,7 +96,7 @@ test-ui:
 	@mkdir -p .ui-tests
 	go build -ldflags="$(LDFLAGS)" -o $(CURDIR)/.ui-tests/bootimus .
 	BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh
-	BOOTIMUS_UI_TLS=1 BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh boot-menu-emulator boot-passwords locked-images
+	BOOTIMUS_UI_TLS=1 BOOTIMUS_UI_BINARY=$(CURDIR)/.ui-tests/bootimus ui-tests/run.sh boot-menu-emulator boot-passwords locked-images locked-nodes
 
 analyse: analyse-go analyse-ui
 
@@ -137,7 +137,7 @@ test-postgres:
 	    if [ $$i -eq 60 ]; then echo "PostgreSQL did not start"; docker logs $(PG_TEST_CONTAINER); exit 1; fi; \
 	    sleep 1; \
 	done; \
-	BOOTIMUS_TEST_POSTGRES_DSN='$(PG_TEST_DSN)' go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/
+	BOOTIMUS_TEST_POSTGRES_DSN='$(PG_TEST_DSN)' go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/ ./internal/configfile/ ./cmd/
 
 bootloaders:
 	@echo "Building iPXE bootloaders and downloading Secure Boot binaries..."

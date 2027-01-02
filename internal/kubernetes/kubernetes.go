@@ -17,7 +17,9 @@ type Asset struct {
 
 type BootContext struct {
 	AssetBaseURL string
+	AssetQuery   string
 	ConfigURL    string
+	RetryURL     string
 }
 
 type ProviderInfo struct {
@@ -74,8 +76,8 @@ func ProvidersInfo() []ProviderInfo {
 }
 
 func Hostname(client *models.Client) string {
-	if client.Name != "" {
-		return client.Name
+	if name := models.SingleLine(client.Name); name != "" {
+		return name
 	}
 	suffix := strings.ReplaceAll(client.MACAddress, ":", "")
 	if len(suffix) > 6 {

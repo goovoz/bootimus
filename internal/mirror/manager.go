@@ -241,8 +241,18 @@ func (m *Manager) correctState(mirror *models.PackageMirror) {
 	if mirror.Location == "" {
 		mirror.Location = DefaultLocation
 	}
-	if (mirror.Sync.State != StateRunning && mirror.Sync.State != StateMoving) || m.isLocked(mirror.Name) {
+	active := func() bool { return mirror.Sync.State == StateRunning || mirror.Sync.State == StateMoving }
+	if !active() || m.isLocked(mirror.Name) {
 		return
+	}
+	if fresh, err := m.store.GetPackageMirror(mirror.Name); err == nil {
+		mirror.Sync = fresh.Sync
+		if fresh.Location != "" {
+			mirror.Location = fresh.Location
+		}
+		if !active() || m.isLocked(mirror.Name) {
+			return
+		}
 	}
 	message := "The last sync was interrupted. The next one carries on from where it stopped."
 	if mirror.Sync.State == StateMoving {
@@ -295,6 +305,10 @@ func (m *Manager) Update(mirror *models.PackageMirror) error {
 	}
 	m.routes.forget(mirror.Name)
 	return nil
+}
+
+func (m *Manager) SettingsChanged(name string) {
+	m.routes.forget(name)
 }
 
 func (m *Manager) Remove(name string, force bool) error {
@@ -414,8 +428,8 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 	if err != nil {
 		return nil, err
 	}
-	if !ValidName(channel) || strings.HasPrefix(channel, snapshotPrefix) || channel == "latest" || isNumber(channel) {
-		return nil, fmt.Errorf("channel names use lowercase letters, digits, dots, dashes and underscores, and cannot be a number, \"latest\" or start with %q", snapshotPrefix)
+	if err := CheckChannelName(channel); err != nil {
+		return nil, err
 	}
 	c, err := m.channel(name, channel)
 	if errors.Is(err, ErrNotFound) {
@@ -436,6 +450,13 @@ func (m *Manager) SaveChannel(name, channel string, follow bool) (*models.Packag
 		return c, nil
 	}
 	return latest, err
+}
+
+func CheckChannelName(channel string) error {
+	if !ValidName(channel) || strings.HasPrefix(channel, snapshotPrefix) || channel == "latest" || isNumber(channel) {
+		return fmt.Errorf("channel names use lowercase letters, digits, dots, dashes and underscores, and cannot be a number, \"latest\" or start with %q", snapshotPrefix)
+	}
+	return nil
 }
 
 func isNumber(s string) bool {

@@ -3,7 +3,9 @@ package models
 import (
 	"database/sql/driver"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -157,12 +159,18 @@ type Client struct {
 	EnrollmentState string     `gorm:"default:'';index" json:"enrollment_state,omitempty"`
 	ClusterID       *uint      `gorm:"index" json:"cluster_id,omitempty"`
 	Cluster         *Cluster   `gorm:"foreignKey:ClusterID" json:"cluster,omitempty"`
+	NodeImageID     *uint      `gorm:"index" json:"node_image_id,omitempty"`
 	ClusterRole     string     `json:"cluster_role,omitempty"`
 	InstallDisk     string     `json:"install_disk,omitempty"`
 	ConfigPatch     string     `gorm:"type:text" json:"config_patch,omitempty"`
 	EnrollmentToken string     `json:"-"`
 	TokenExpiresAt  *time.Time `json:"token_expires_at,omitempty"`
 	ApprovedAt      *time.Time `json:"approved_at,omitempty"`
+	FirstBootDone   bool       `gorm:"default:false" json:"-"`
+}
+
+func (c *Client) FirstBootPending() bool {
+	return c != nil && c.EnrollmentState == EnrollmentStateUnmanaged && c.ClusterID == nil && c.NodeImageID == nil && !c.FirstBootDone
 }
 
 const (
@@ -194,6 +202,20 @@ type NodeImage struct {
 	Version    string         `json:"version"`
 	ImageRef   string         `json:"image_ref"`
 	Downloaded bool           `gorm:"default:false" json:"downloaded"`
+
+	Arch        string `json:"arch,omitempty"`
+	Factory     string `json:"factory,omitempty"`
+	SelfJoining bool   `gorm:"default:false" json:"self_joining"`
+	KernelArgs  string `gorm:"type:text" json:"-"`
+	Revision    string `json:"-"`
+}
+
+func (i NodeImage) MarshalJSON() ([]byte, error) {
+	type plain NodeImage
+	if i.SelfJoining {
+		i.ImageRef = ""
+	}
+	return json.Marshal(plain(i))
 }
 
 type Cluster struct {
@@ -564,6 +586,42 @@ type Image struct {
 
 	AutoInstallFile    string      `json:"auto_install_file,omitempty"`
 	AutoInstallChoices StringSlice `gorm:"type:text" json:"auto_install_choices,omitempty"`
+
+	SourceURL  string        `json:"source_url,omitempty"`
+	Pending    *PendingImage `gorm:"serializer:json" json:"pending,omitempty"`
+	WantedPath string        `gorm:"-" json:"wanted_path,omitempty"`
+}
+
+type PendingImage struct {
+	SHA256    string `json:"sha256,omitempty"`
+	Missing   bool   `json:"missing,omitempty"`
+	Extract   bool   `json:"extract,omitempty"`
+	Netboot   bool   `json:"netboot,omitempty"`
+	Requested bool   `json:"requested,omitempty"`
+}
+
+func (i *Image) Unfinished() bool {
+	return i.Pending != nil && (i.Pending.Extract || i.Pending.Missing && !i.Extracted)
+}
+
+func (i *Image) SettlePending() {
+	if p := i.Pending; p != nil && p.SHA256 == "" && !p.Missing && !p.Extract {
+		i.Pending = nil
+	}
+}
+
+var ErrSourceAddress = errors.New("the download address must start with http:// or https://")
+
+func SourceAddress(address string) (string, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", ErrSourceAddress
+	}
+	return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path, RawPath: parsed.RawPath}).String(), nil
 }
 
 type WIMFile struct {
