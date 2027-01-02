@@ -56,6 +56,9 @@ var generators = map[string]generator{
 	"centos":  {models.InstallSystemLinux, autoinstall.TypeKickstart},
 	"arch":    {models.InstallSystemLinux, autoinstall.TypeScript},
 	"windows": {models.InstallSystemWindows, autoinstall.TypeAutounattend},
+
+	autoinstall.DistroProxmox: {models.InstallSystemLinux, autoinstall.TypeProxmox},
+	autoinstall.DistroTrueNAS: {models.InstallSystemTrueNAS, autoinstall.TypeScript},
 }
 
 func SystemOf(distro string) string {
@@ -94,9 +97,17 @@ func (m Machine) Document(name string) (string, error) {
 	if name == DocumentAnswer {
 		return m.answer(g.answerType)
 	}
-	if g.system == models.InstallSystemWindows {
+	switch {
+	case g.system == models.InstallSystemTrueNAS:
+		return "", ErrNoDocument
+	case g.system == models.InstallSystemWindows:
 		if name == DocumentLogon {
 			return m.logonScript(), nil
+		}
+		return "", ErrNoDocument
+	case m.Distro == autoinstall.DistroProxmox:
+		if name == DocumentFinish {
+			return m.firstBootScript(), nil
 		}
 		return "", ErrNoDocument
 	}
@@ -119,7 +130,12 @@ func (m Machine) answer(kind string) (string, error) {
 		return debianAnswer(m)
 	case autoinstall.TypeKickstart:
 		return kickstartAnswer(m)
+	case autoinstall.TypeProxmox:
+		return proxmoxAnswer(m)
 	case autoinstall.TypeScript:
+		if m.Distro == autoinstall.DistroTrueNAS {
+			return trueNASAnswer(m)
+		}
 		return archAnswer(m)
 	}
 	return windowsAnswer(m)

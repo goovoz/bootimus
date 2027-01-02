@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"bootimus/internal/autoinstall"
 	"bootimus/internal/models"
 )
 
@@ -21,7 +22,7 @@ func standaloneMachine(t *testing.T, distro string) Machine {
 
 func TestStandaloneLinuxFilesCarryTheirScripts(t *testing.T) {
 	for _, distro := range Distros() {
-		if SystemOf(distro) != models.InstallSystemLinux {
+		if SystemOf(distro) != models.InstallSystemLinux || distro == autoinstall.DistroProxmox {
 			continue
 		}
 		t.Run(distro, func(t *testing.T) {

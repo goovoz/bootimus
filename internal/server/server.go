@@ -1363,66 +1363,7 @@ func (s *Server) startHTTPServer(listener net.Listener) error {
 
 	mux.HandleFunc("/autoexec.ipxe", s.handleAutoexec)
 
-	mux.HandleFunc("/isos/", func(w http.ResponseWriter, r *http.Request) {
-		filename := strings.TrimPrefix(r.URL.Path, "/isos/")
-		decodedFilename, err := url.PathUnescape(filename)
-		if err != nil {
-			log.Printf("ISO: Failed to decode filename %s: %v", filename, err)
-			http.Error(w, "Invalid filename", http.StatusBadRequest)
-			return
-		}
-
-		macAddress := r.URL.Query().Get("mac")
-		if macAddress == "" {
-			macAddress = "unknown"
-		} else {
-			macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
-		}
-
-		if _, contained := pathWithin(s.config.ISODir, decodedFilename); !contained {
-			s.logAndBroadcast("ISO: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
-			http.Error(w, "Forbidden", http.StatusForbidden)
-			return
-		}
-
-		file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedFilename)
-		if err != nil {
-			s.logAndBroadcast("ISO: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
-			http.NotFound(w, r)
-			return
-		}
-		defer file.Close()
-
-		if fileInfo.IsDir() {
-			log.Printf("ISO: Path is a directory: %s", decodedFilename)
-			http.Error(w, "Not a file", http.StatusBadRequest)
-			return
-		}
-
-		rangeHeader := r.Header.Get("Range")
-		if rangeHeader == "" {
-			s.logAndBroadcast("ISO Download: Client MAC %s (IP: %s) started downloading %s (%d MB)", macAddress, r.RemoteAddr, decodedFilename, fileInfo.Size()/1024/1024)
-			s.activeSessions.Add(r.RemoteAddr, decodedFilename, fileInfo.Size(), "downloading")
-		} else {
-			log.Printf("ISO: Range request from MAC %s (IP: %s) for %s - Range: %s", macAddress, r.RemoteAddr, decodedFilename, rangeHeader)
-		}
-
-		wrappedWriter := &completionLogger{
-			ResponseWriter: w,
-			filename:       decodedFilename,
-			remoteAddr:     r.RemoteAddr,
-			fileSize:       fileInfo.Size(),
-			startTime:      time.Now(),
-			activeSessions: s.activeSessions,
-		}
-
-		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeContent(wrappedWriter, r, "", fileInfo.ModTime(), file)
-
-		if rangeHeader == "" {
-			s.activeSessions.Remove(r.RemoteAddr)
-		}
-	})
+	mux.HandleFunc("/isos/", s.handleISO)
 
 	mux.HandleFunc("/boot/", func(w http.ResponseWriter, r *http.Request) {
 		urlPath := strings.TrimPrefix(r.URL.Path, "/boot/")
@@ -3137,4 +3078,74 @@ func (s *Server) remoteImages(images []models.Image) (string, map[uint]bool) {
 		}
 	}
 	return base, remote
+}
+
+func (s *Server) handleISO(w http.ResponseWriter, r *http.Request) {
+	filename := strings.TrimPrefix(r.URL.Path, "/isos/")
+	decodedFilename, err := url.PathUnescape(filename)
+	if err != nil {
+		log.Printf("ISO: Failed to decode filename %s: %v", filename, err)
+		http.Error(w, "Invalid filename", http.StatusBadRequest)
+		return
+	}
+
+	macAddress := r.URL.Query().Get("mac")
+	if macAddress == "" {
+		macAddress = "unknown"
+	} else {
+		macAddress = strings.ToLower(strings.ReplaceAll(macAddress, "-", ":"))
+	}
+
+	if _, contained := pathWithin(s.config.ISODir, decodedFilename); !contained {
+		s.logAndBroadcast("ISO: Path traversal attempt from MAC %s (IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	file, fileInfo, err := pathsafe.OpenImage(s.config.ISODir, decodedFilename)
+	if err != nil {
+		s.logAndBroadcast("ISO: File not found (MAC: %s, IP: %s): %s", macAddress, r.RemoteAddr, decodedFilename)
+		http.NotFound(w, r)
+		return
+	}
+	defer file.Close()
+
+	if fileInfo.IsDir() {
+		log.Printf("ISO: Path is a directory: %s", decodedFilename)
+		http.Error(w, "Not a file", http.StatusBadRequest)
+		return
+	}
+
+	rangeHeader := r.Header.Get("Range")
+	if rangeHeader == "" {
+		s.logAndBroadcast("ISO Download: Client MAC %s (IP: %s) started downloading %s (%d MB)", macAddress, r.RemoteAddr, decodedFilename, fileInfo.Size()/1024/1024)
+		s.activeSessions.Add(r.RemoteAddr, decodedFilename, fileInfo.Size(), "downloading")
+	} else {
+		log.Printf("ISO: Range request from MAC %s (IP: %s) for %s - Range: %s", macAddress, r.RemoteAddr, decodedFilename, rangeHeader)
+	}
+
+	wrappedWriter := &completionLogger{
+		ResponseWriter: w,
+		filename:       decodedFilename,
+		remoteAddr:     r.RemoteAddr,
+		fileSize:       fileInfo.Size(),
+		startTime:      time.Now(),
+		activeSessions: s.activeSessions,
+	}
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if content, closeContent, err := s.proxmoxInstaller(r, decodedFilename, macAddress, file, fileInfo.Size()); err != nil {
+		s.logAndBroadcast("ISO: Cannot prepare %s for the Proxmox installer: %v", decodedFilename, err)
+		http.Error(w, "This ISO cannot be prepared for the Proxmox installer", http.StatusConflict)
+	} else if content != nil {
+		defer closeContent()
+		wrappedWriter.fileSize = content.Size()
+		http.ServeContent(wrappedWriter, r, "", time.Time{}, content)
+	} else {
+		http.ServeContent(wrappedWriter, r, "", fileInfo.ModTime(), file)
+	}
+
+	if rangeHeader == "" {
+		s.activeSessions.Remove(r.RemoteAddr)
+	}
 }

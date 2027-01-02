@@ -20,7 +20,7 @@ The UI and API reject incompatible password changes without altering existing pr
 
 ## Set or remove a password
 
-In **Boot Menu**, set the optional global password. In an image's properties, set its optional image password. Both are disabled by default. Leave a password field blank to keep its current value; select **Remove** to disable protection. Setting a password requires opening the admin interface over HTTPS.
+In **Boot Menu**, set the optional global password. In an image's properties, set its optional image password. Both are disabled by default. Leave a password field blank to keep its current value; select **Remove the boot menu password** or **Remove the image password** to disable protection. Setting a password requires opening the admin interface over HTTPS.
 
 - A global password is required before entering the network-boot menu. Local boot remains available without it.
 - An image password is requested when that image is selected. Without a global password, the menu remains browsable.
@@ -32,7 +32,7 @@ Passwords are stored as bcrypt hashes and are never returned by ordinary read AP
 
 Image-authentication requests use a five-minute menu token, scoped to the client MAC and source address. Changing the global password or restarting the server invalidates it. MAC addresses are not device identities. Use **Lock network-boot menu** to leave the menu or authenticate again after expiry; expiry does not hide an already displayed menu.
 
-The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths, except for a disk-imaging job you have already set for a client.
+The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths, except for a disk-imaging job you have already set for a client, and for [Kubernetes machines](kubernetes.md#with-a-boot-menu-password) you have chosen.
 
 ## Test a password without a client
 

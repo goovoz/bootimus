@@ -83,6 +83,52 @@ test('Windows and Linux ask for different things', async ({ page }) => {
   await expect(modal(page)).toBeVisible();
 });
 
+test('TrueNAS asks for one password and a disk', async ({ page }) => {
+  await loginAsAdmin(page);
+  const name = `nas-${testSuffix()}`;
+  await createProfile(page, name);
+  await modal(page).getByRole('button', { name: 'Add account' }).click();
+  await modal(page).getByLabel('System', { exact: true }).selectOption('truenas');
+  for (const label of ['Username', 'SSH public keys', 'Time zone', 'Extra packages', 'Language', 'Final commands']) await expect(modal(page).getByLabel(label).first()).toBeHidden();
+  await expect(modal(page).getByRole('button', { name: 'Add account' })).toBeHidden();
+  await expect(modal(page).getByRole('group', { name: 'Account 2' })).toBeHidden();
+  await expect(modal(page).getByText('TrueNAS starts with one account, truenas_admin')).toBeVisible();
+  await modal(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(modal(page)).toBeHidden();
+  expect((await saved(page, name)).setup).toMatchObject({ system: 'truenas', disk_choice: 'only', accounts: [{ username: 'truenas_admin', admin: true, has_password: true }] });
+
+  await page.locator('#deployment-profiles-table tr', { hasText: name }).getByRole('button', { name: 'Edit' }).click();
+  await modal(page).getByLabel('Disk to install on').selectOption('first');
+  await modal(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(modal(page)).toBeHidden();
+  expect((await saved(page, name)).setup).toMatchObject({ disk_choice: 'first', accounts: [{ has_password: true }] });
+});
+
+test('Proxmox needs a disk to be chosen', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/installs/options', async route => {
+    const json = await (await route.fetch()).json();
+    json.data.images.push({ filename: 'pve.iso', name: 'Proxmox', system: 'linux', distro: 'proxmox', answer_file: false });
+    await route.fulfill({ json });
+  });
+  await createProfile(page, `pve-${testSuffix()}`);
+  const disk = modal(page).getByLabel('Disk to install on');
+  await expect(disk).toHaveValue('only');
+  await page.evaluate(() => {
+    const select = document.getElementById('dp-image-select') as HTMLSelectElement;
+    select.add(new Option('Proxmox', 'pve.iso'));
+    select.value = 'pve.iso';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(modal(page).getByText('is also the root password')).toBeVisible();
+  await expect(disk).toHaveValue('');
+  expect(await disk.evaluate((field: HTMLSelectElement) => field.checkValidity())).toBe(false);
+  await expect(modal(page).getByLabel('Disk layout')).toBeHidden();
+  await expect(modal(page).getByRole('button', { name: 'Edit the complete file' })).toBeHidden();
+  await disk.selectOption('first');
+  expect(await disk.evaluate((field: HTMLSelectElement) => field.checkValidity())).toBe(true);
+});
+
 test('installing asks first, then reports what happened to each machine', async ({ page }) => {
   await loginAsAdmin(page);
   const suffix = testSuffix();

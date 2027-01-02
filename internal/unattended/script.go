@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"bootimus/internal/autoinstall"
 	"bootimus/internal/mirror"
 	"bootimus/internal/models"
 )
@@ -145,7 +146,10 @@ add_keys() {
 	chown -R "$1:$(id -gn "$1")" "$home/.ssh"
 }
 `)
-	fmt.Fprintf(&out, `echo %[1]s >/etc/hostname
+	if m.Distro == autoinstall.DistroProxmox {
+		out.WriteString(proxmoxPrepare)
+	} else {
+		fmt.Fprintf(&out, `echo %[1]s >/etc/hostname
 sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
 echo "127.0.1.1 %[1]s" >>/etc/hosts
 zone=%[2]s
@@ -154,6 +158,7 @@ if [ -f "/usr/share/zoneinfo/$zone" ]; then
 	[ ! -e /etc/timezone ] || echo "$zone" >/etc/timezone
 fi
 `, m.Hostname, shellQuote(m.Setup.Timezone))
+	}
 	for i, account := range m.Setup.Accounts {
 		hash := account.PasswordHash
 		if hash == "" {
@@ -168,6 +173,9 @@ fi
 			continue
 		}
 		fmt.Fprintf(&out, "usermod -aG \"$admins\" %s\n", name)
+		if m.Distro == autoinstall.DistroProxmox {
+			fmt.Fprintf(&out, "add_manager %s\n", name)
+		}
 		if account.PasswordHash == "" {
 			fmt.Fprintf(&out, "echo %s >/etc/sudoers.d/20-bootimus-account-%d\nchmod 440 /etc/sudoers.d/20-bootimus-account-%d\n",
 				shellQuote(account.Username+" ALL=(ALL:ALL) NOPASSWD: ALL"), i+1, i+1)
@@ -217,7 +225,7 @@ func (m Machine) packageScript() string {
 	names := quoteAll(m.Setup.Packages)
 	failed := ` || stop "The system was installed, but some packages were not. See /var/log/bootimus-install.log on the machine"` + "\n"
 	switch AnswerType(m.Distro) {
-	case "autoinstall", "preseed":
+	case "autoinstall", "preseed", "proxmox":
 		return "export DEBIAN_FRONTEND=noninteractive\napt-get update\napt-get install -y " + names + failed
 	case "kickstart":
 		return "dnf install -y " + names + failed

@@ -63,7 +63,7 @@ Bootimus spricht nicht mit Omni. Die Status zeigen also nur, was Bootimus selbst
 
 ### Mit einem Passwort für das Boot-Menü
 
-Ausgewählte Rechner und Nodes deiner eigenen Cluster starten ihr Image auch, solange das [Boot-Menü gesperrt](../en/boot-passwords.md) ist. Sobald Talos installiert ist, bekommen sie beim Netzwerkstart das gesperrte Menü wie jeder andere Rechner. Damit sie ohne Bedienung von der eigenen Festplatte starten, schalte **Default to local disk on the locked menu** ein und setze einen Timeout, oder mach die Festplatte zum ersten Startgerät.
+Ausgewählte Rechner und Nodes deiner eigenen Cluster starten ihr Image auch, solange das [Boot-Menü gesperrt](boot-passwords.md) ist. Sobald Talos installiert ist, bekommen sie beim Netzwerkstart das gesperrte Menü wie jeder andere Rechner. Damit sie ohne Bedienung von der eigenen Festplatte starten, schalte **Default to local disk on the locked menu** ein und setze einen Timeout, oder mach die Festplatte zum ersten Startgerät.
 
 ### Wenn ein Rechner zu früh neu startet
 
@@ -94,7 +94,7 @@ Wenn ein Link in falsche Hände gerät, ersetze das Join-Token in Omni und aktua
 
 - Secure-Boot-Images.
 - Die API von Omni. Bootimus kann deine Omni-Images nicht auflisten und den Status eines Rechners in Omni nicht anzeigen.
-- Rechner über Aufnahmeregeln auswählen sowie Befehle für die Kommandozeile.
+- Rechner über [Registrierungsregeln](deployment-profiles.md) auswählen sowie Befehle für die Kommandozeile.
 
 ## Eigene Cluster
 

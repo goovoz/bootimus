@@ -95,14 +95,17 @@ func (f *Form) Setup(previous *models.InstallSetup, vault *Vault) (*models.Insta
 		Language: strings.TrimSpace(f.Language), Keyboard: strings.TrimSpace(f.Keyboard), Timezone: strings.TrimSpace(f.Timezone),
 		Commands: strings.ReplaceAll(f.Commands, "\r\n", "\n"),
 	}
-	if setup.System != models.InstallSystemLinux && setup.System != models.InstallSystemWindows {
-		return nil, fmt.Errorf("system must be %s or %s", models.InstallSystemLinux, models.InstallSystemWindows)
+	if !slices.Contains([]string{models.InstallSystemLinux, models.InstallSystemWindows, models.InstallSystemTrueNAS}, setup.System) {
+		return nil, fmt.Errorf("system must be %s, %s or %s", models.InstallSystemLinux, models.InstallSystemWindows, models.InstallSystemTrueNAS)
 	}
 	if previous != nil && previous.System != setup.System {
 		previous = nil
 	}
 	if err := f.applyDisk(setup); err != nil {
 		return nil, err
+	}
+	if setup.System == models.InstallSystemTrueNAS {
+		return setup, f.applyTrueNAS(setup, previous, vault)
 	}
 	if err := checkRegion(setup); err != nil {
 		return nil, err
@@ -330,7 +333,7 @@ func (a AccountForm) applyPassword(account *models.InstallAccount, system string
 		return fmt.Errorf("the password for %s contains a character that cannot be typed", account.Username)
 	}
 	var err error
-	if system == models.InstallSystemWindows {
+	if system != models.InstallSystemLinux {
 		account.SealedPassword, err = vault.Seal(a.Password)
 	} else {
 		account.PasswordHash, err = HashPassword(a.Password)

@@ -187,7 +187,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
     "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
-# NB The `filename` parameter is optional. When not given, its derived from the `url` parameter.
+# The `filename` parameter is optional. Without it, the name comes from the `url` parameter.
 
 # Monitor progress
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -532,7 +532,7 @@ Node images, clusters and Omni machines: the endpoints are listed in the [Kubern
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | List profiles with the number of clients and groups using each |
-| `POST` | `/api/deployment-profiles` | Create: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | Create: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | Update a profile |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | Delete a profile and clear it from clients and groups |
 | `GET` | `/api/clients/effective?mac=<MAC>` | The settings in force for a client and the source of each value |

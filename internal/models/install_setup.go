@@ -3,6 +3,7 @@ package models
 const (
 	InstallSystemLinux   = "linux"
 	InstallSystemWindows = "windows"
+	InstallSystemTrueNAS = "truenas"
 
 	InstallDiskOnly  = "only"
 	InstallDiskFirst = "first"

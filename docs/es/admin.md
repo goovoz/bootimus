@@ -2,6 +2,8 @@
 
 Guía completa para usar la interfaz admin de Bootimus y la API REST.
 
+Para las contraseñas de arranque opcionales, global y por imagen, consulta las [contraseñas del menú de arranque](boot-passwords.md).
+
 ##  Tabla de contenidos
 
 - [Acceder al panel admin](#acceder-al-panel-admin)
@@ -182,8 +184,10 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
+# NB The `filename` parameter is optional. When not given, its derived from the `url` parameter.
 
 # Monitor progress
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -234,7 +238,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 - El instalador descarga paquetes desde internet durante la instalación
 - Siempre obtienes los últimos paquetes
 
-Mira [Soporte netboot](images.md#netboot-support) para más detalles.
+Mira [Soporte netboot](images.md#soporte-netboot) para más detalles.
 
 ### Escanear ISOs
 
@@ -464,6 +468,7 @@ GET /api/stats
 | `POST` | `/api/assign-images` | Asigna imágenes a un cliente |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Genera el script iPXE que recibiría un cliente (sin efectos secundarios; omite `mac` para el menú anónimo) |
 | `GET` / `POST` | `/api/clients/menu-preview/request` | Responde a una petición posterior del menú emulado, como la comprobación de una contraseña, sin efectos secundarios. `POST` lleva las contraseñas en el cuerpo y requiere un administrador y HTTPS |
+| `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Cronología de actividad unificada de un cliente (arranques, instalaciones, trabajos de imágenes de disco, peticiones proxyDHCP y, para administradores, entradas de auditoría), de más reciente a más antigua. Pasa `next_before` sin cambios como valor `before` codificado como URL para paginar entre marcas de tiempo iguales sin saltarte eventos. Las marcas de tiempo RFC 3339 se siguen aceptando como límites temporales exclusivos. |
 
 #### Imágenes
 
@@ -521,6 +526,31 @@ Consulta la [guía de réplicas de paquetes](package-mirrors.md) para el flujo d
 #### Kubernetes
 
 Imágenes de nodo, clústeres y equipos de Omni: los endpoints están en la [guía de Kubernetes](kubernetes.md#api).
+
+#### Perfiles de despliegue
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `GET` | `/api/deployment-profiles` | Lista los perfiles con el número de clientes y grupos que usa cada uno |
+| `POST` | `/api/deployment-profiles` | Crear: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
+| `PUT` | `/api/deployment-profiles?id=<id>` | Actualiza un perfil |
+| `DELETE` | `/api/deployment-profiles?id=<id>` | Borra un perfil y lo quita de los clientes y grupos |
+| `GET` | `/api/clients/effective?mac=<MAC>` | Los ajustes en vigor para un cliente y el origen de cada valor |
+
+Los clientes y los grupos de clientes aceptan `profile_id` en el cuerpo de sus actualizaciones. Consulta la [guía de perfiles de despliegue](deployment-profiles.md).
+
+#### Reglas de registro
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `GET` | `/api/enrolment-rules` | Lista las reglas por orden de prioridad con el número de coincidencias |
+| `POST` | `/api/enrolment-rules` | Crear: `{name, priority, enabled, mac_prefix, manufacturer_contains, product_contains, serial_pattern, uuid_prefix, firmware, client_group_id, profile_id, make_static, name_pattern}` |
+| `PUT` | `/api/enrolment-rules?id=<id>` | Actualiza una regla |
+| `DELETE` | `/api/enrolment-rules?id=<id>` | Borra una regla; los clientes que registró conservan sus ajustes |
+| `POST` | `/api/enrolment-rules/test` | Simula el cuerpo de una regla contra los clientes existentes |
+| `POST` | `/api/enrolment-rules/apply` | Ejecuta todas las reglas habilitadas sobre los clientes descubiertos sin gestionar |
+
+Consulta las [reglas de registro automático](deployment-profiles.md#reglas-de-registro-automático).
 
 #### Descargas
 

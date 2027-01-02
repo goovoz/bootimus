@@ -31,6 +31,7 @@ docker run -d \
   -p 69:69/udp \
   -p 8080:8080/tcp \
   -p 8081:8081/tcp \
+  -p 10809:10809/tcp \
   -v $(pwd)/data:/data \
   garybowers/bootimus:latest
 
@@ -536,6 +537,7 @@ docker run -d \
   -p 69:69/udp \
   -p 8080:8080/tcp \
   -p 8081:8081/tcp \
+  -p 10809:10809/tcp \
   -v /opt/bootimus/data:/data \
   garybowers/bootimus:latest
 ```
@@ -556,6 +558,7 @@ services:
       - "69:69/udp"
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     volumes:
       - ./data:/data
       - ./bootimus.yaml:/app/bootimus.yaml
@@ -707,7 +710,7 @@ du -sh /opt/bootimus/data/*
 rm /opt/bootimus/data/isos/old-image.iso
 
 # Scan for new ISOs to update database
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ## 多站点

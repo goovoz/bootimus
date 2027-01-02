@@ -66,9 +66,13 @@ Para darle a una placa concreta archivos de firmware distintos o un `config.txt`
 
 Todo lo que no se sobrescriba recurre a los assets embebidos. El serial es el valor de 8 dígitos hexadecimales de `cat /proc/cpuinfo` en la Pi, y aparece en los logs TFTP de Bootimus cuando la placa intenta arrancar por red por primera vez.
 
+Si UEFI muestra `00:00:00:00:00:00` para la interfaz de red, busca en el log TFTP los archivos de árbol de dispositivos (device tree) y revisa tanto los overrides globales como los de la placa. Un override antiguo de `RPI_EFI_4.fd` o `config.txt` tiene prioridad sobre los archivos embebidos actualizados. Guarda una copia antes de quitar un override para hacer una prueba.
+
 ## Limitaciones
 
 - **Solo Ethernet por cable** — el firmware de la Pi no puede arrancar por red vía WiFi.
 - **Los ajustes UEFI no persisten.** El firmware arrancado por red no tiene un almacén de variables escribible, así que siempre arranca con los defaults de pftf — incluido el límite por defecto de 3 GB de RAM en la Pi 4. Si tu SO necesita toda la RAM, construye un `RPI_EFI.fd` con el límite deshabilitado y colócalo como override.
 - **La Pi 5 no está soportada** hasta que su port EDK2 madure; lo mismo aplica a cualquier placa sin firmware UEFI.
 - Los assets se refrescan con `scripts/build-raspberrypi-assets.sh`, que fija y verifica por checksum las releases UEFI de [pftf](https://github.com/pftf/RPi4). Los blobs de arranque de Broadcom que empaqueta están licenciados únicamente para uso con dispositivos Raspberry Pi (`LICENCE.broadcom.txt` se distribuye junto a ellos).
+
+Las releases embebidas son Pi 3 v1.52 y Pi 4 v1.53. El script de build fija cada familia por separado mediante `RPI3_VERSION` / `RPI3_SHA256` y `RPI4_VERSION` / `RPI4_SHA256`.

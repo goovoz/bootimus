@@ -12,6 +12,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"bootimus/internal/autoinstall"
 	"bootimus/internal/models"
 
 	yaml "go.yaml.in/yaml/v3"
@@ -57,7 +58,7 @@ func checkShell(t *testing.T, shell, name, script string) {
 
 func TestEveryLinuxDocumentIsValid(t *testing.T) {
 	for _, distro := range Distros() {
-		if SystemOf(distro) != models.InstallSystemLinux {
+		if SystemOf(distro) != models.InstallSystemLinux || distro == autoinstall.DistroProxmox {
 			continue
 		}
 		m := testMachine(t, distro)

@@ -6,6 +6,7 @@ Wie du Maschinen mit aktiviertem UEFI Secure Boot übers Netzwerk bootest, ohne 
 
 - [Funktionsweise](#funktionsweise)
 - [Secure-Boot-Unterstützung aktivieren](#secure-boot-unterstützung-aktivieren)
+- [Den Netzwerktreiber der Firmware verwenden](#den-netzwerktreiber-der-firmware-verwenden)
 - [Images booten](#images-booten)
 - [Was funktioniert und was nicht](#was-funktioniert-und-was-nicht)
 - [Fortgeschritten: selbstsignierte Bootloader für NBD/NFS](#fortgeschritten-selbstsignierte-bootloader-für-nbdnfs)
@@ -23,6 +24,8 @@ Firmware (Secure Boot on, stock Microsoft keys)
       → autoexec.ipxe    fetched over TFTP; Bootimus generates it per client
         → boot menu      as normal
 ```
+
+Secure Boot prüft signierte ausführbare Dateien. Es authentifiziert weder die per TFTP geholte `autoexec.ipxe` noch per HTTP geholte Menüs. HTTPS für die Admin-Oberfläche zu aktivieren, sichert den Boot-Verkehr nicht. Halte die Boot-Dienste in einem vertrauenswürdigen Bereitstellungsnetz.
 
 Wenn du ein extrahiertes Image bootest, lädt der generierte Menüeintrag Kernel und initrd und chain-lädt anschließend mit iPXEs `shim`-Befehl den **Microsoft-signierten shim der Distribution selbst** aus dem extrahierten ISO. Dieser shim verifiziert die Signatur des Distro-Kernels und vervollständigt damit die Chain:
 
@@ -42,6 +45,22 @@ Bootimus erkennt den shim automatisch während der ISO-Extraktion. Der `iseq …
 3. Wenn du einen externen DHCP-Server betreibst, ändere dessen UEFI-Bootfile-Namen auf `ipxe-shimx64.efi` (und `ipxe-shimaa64.efi` für ARM64-Clients). Siehe den [DHCP-Leitfaden](dhcp.md).
 
 Die offiziellen iPXE-Binaries tragen kein eingebettetes Bootimus-Skript; sie verlassen sich darauf, dass iPXE ≥ 2.0 `autoexec.ipxe` per TFTP holt, das Bootimus ausliefert. Halte UDP-Port 69 von den Clients aus erreichbar.
+
+## Den Netzwerktreiber der Firmware verwenden
+
+Verliert iPXE die Netzwerkverbindung, nachdem die Firmware es heruntergeladen hat, probiere das optionale Set `secureboot-official-snp`. Seine signierten SNP-only-Loader verwenden auf dem Boot-Interface den UEFI-Netzwerktreiber, statt nach nativen Netzwerkkartentreibern zu suchen. Es wurde [auf XCP-ng 8.3 mit ausgeschaltetem und eingeschaltetem Secure Boot getestet](https://github.com/garybowers/bootimus/pull/257#issuecomment-6863686852), einschließlich vollständiger Ubuntu-Installationen.
+
+Wähle es global unter **Bootloaders** aus oder weise es einem Client oder einer Gruppe zu. Das eingebaute proxyDHCP berücksichtigt diese Zuweisungen. Mit externem DHCP wählst du das Set global und gibst `ipxe-shimx64.efi` für x86_64 oder `ipxe-arm64-shim.efi` für ARM64 an. Für eine DHCP-Regel pro Client verwende den vollständigen Pfad, zum Beispiel `bootloader-sets/secureboot-official-snp/ipxe-shimx64.efi`; einen Client nur in der Admin-Oberfläche zu ändern, ändert nicht die Antwort eines externen DHCP-Servers.
+
+Manche Firmware gibt den Pfadnamen des shim nicht weiter, sodass dieser `/ipxe.efi` aus dem TFTP-Wurzelverzeichnis holt ([Upstream-Meldung](https://github.com/ipxe/ipxe/issues/1684)). Wähle für betroffene x86_64-Clients das SNP-Set global. Ein Override pro Client oder Gruppe kann diesen Rückfall auf das Wurzelverzeichnis nicht steuern. ARM64-Clients müssen den Pfadnamen beibehalten; der Loader im Wurzelverzeichnis ist der für x86_64.
+
+Das Set enthält die unveränderten signierten `snponly.efi`-Binaries und die passenden Shims aus dem [offiziellen iPXE-v2.0.0-Archiv](https://github.com/ipxe/ipxe/releases/tag/v2.0.0). Passend zu den Shim-Dateinamen liegen sie als `ipxe.efi` (x86_64) und `ipxe-arm64.efi` vor. Bootimus liefert wie gewohnt `autoexec.ipxe`; ein eingebettetes Skript oder lokales Signieren ist nicht nötig. BIOS verwendet weiterhin `undionly.kpxe`. Das HTTPS-Vertrauen, die Zeichenbeschränkungen für Passwörter und die unten genannten Secure-Boot-Einschränkungen gelten auch hier.
+
+So aktualisierst du dieses optionale Set:
+
+```sh
+IPXE_DRIVER=snponly scripts/build-secureboot-official-set.sh
+```
 
 ## Images booten
 
@@ -63,6 +82,8 @@ Windows-Installationen booten über das offizielle Microsoft-signierte `wimboot`
 | Tool-Images (ShredOS, memtest, …) | ❌ Unsignierte Kernel |
 
 ## Fortgeschritten: selbstsignierte Bootloader für NBD/NFS
+
+Einen optionalen modernen iPXE-Build mit deploymentspezifischem HTTPS-Vertrauen beschreibt [Eigenes iPXE](custom-ipxe.md). Diese Loader sind unsigniert und ersetzen nicht das hier beschriebene signierte Set.
 
 Die NBD-Boot-Methode lädt Bootimus' eigenen Boot-Environment-Kernel, den keine öffentliche CA signieren wird. Die NFS-Boot-Methode lädt den extrahierten Kernel des Images selbst, aber ohne den shim-Schritt, den der Kernel/initrd-Boot nutzt, und bleibt daher unter Secure Boot ebenfalls nicht unterstützt. Wenn du diese Methoden unter Secure Boot brauchst, baue ein selbstsigniertes Set und enrole dein Zertifikat einmalig auf jedem Client:
 

@@ -2246,24 +2246,26 @@
                     <p id="dp-setup-future" class="alert alert-info" data-i18n="setup.future_only" hidden></p>
                     <div class="form-group">
                         <label for="dp-setup-system" data-i18n="setup.system"></label>
-                        <select id="dp-setup-system"><option value="linux">Linux</option><option value="windows">Windows</option></select>
+                        <select id="dp-setup-system"><option value="linux">Linux</option><option value="windows">Windows</option><option value="truenas">TrueNAS</option></select>
                     </div>
                     <div class="form-label" data-i18n="setup.accounts"></div>
+                    <p id="dp-setup-truenas-help" class="setup-help" data-setup-system="truenas" data-i18n="setup.truenas_help"></p>
+                    <p id="dp-setup-proxmox-help" class="setup-help" data-i18n="setup.proxmox_help" hidden></p>
                     <div id="dp-setup-accounts"></div>
-                    <div class="form-group"><button type="button" class="btn btn-sm" id="dp-setup-add-account" data-i18n="setup.account_add"></button></div>
+                    <div class="form-group" data-setup-system="linux windows"><button type="button" class="btn btn-sm" id="dp-setup-add-account" data-i18n="setup.account_add"></button></div>
                     <div class="form-group">
                         <label for="dp-setup-disk-choice" data-i18n="setup.disk_choice"></label>
-                        <select id="dp-setup-disk-choice"><option value="only" data-i18n="setup.disk.only"></option><option value="first" data-i18n="setup.disk.first"></option><option value="named" data-i18n="setup.disk.named"></option></select>
+                        <select id="dp-setup-disk-choice" required><option value="only" data-i18n="setup.disk.only"></option><option value="first" data-i18n="setup.disk.first"></option><option value="named" data-i18n="setup.disk.named"></option></select>
                     </div>
                     <div class="form-group" id="dp-setup-disk-group" hidden>
                         <label for="dp-setup-disk" data-i18n="setup.disk_name"></label>
                         <input type="text" id="dp-setup-disk" autocomplete="off" spellcheck="false">
                     </div>
-                    <div class="form-group" data-setup-system="linux">
+                    <div class="form-group" data-setup-system="linux" data-setup-not-proxmox>
                         <label for="dp-setup-layout" data-i18n="setup.layout"></label>
                         <select id="dp-setup-layout"><option value="plain" data-i18n="setup.layout.plain"></option><option value="lvm">LVM</option></select>
                     </div>
-                    <div class="setup-grid">
+                    <div class="setup-grid" data-setup-system="linux windows">
                     <div class="form-group">
                         <label for="dp-setup-language" data-i18n="setup.language"></label>
                         <select id="dp-setup-language"></select>
@@ -2273,7 +2275,7 @@
                         <select id="dp-setup-keyboard"></select>
                     </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" data-setup-system="linux windows">
                         <label for="dp-setup-timezone" data-i18n="setup.timezone"></label>
                         <input type="text" id="dp-setup-timezone" list="dp-setup-timezones" autocomplete="off" required>
                         <datalist id="dp-setup-timezones"></datalist>
@@ -2282,7 +2284,7 @@
                         <label for="dp-setup-packages" data-i18n="setup.packages"></label>
                         <textarea id="dp-setup-packages" rows="3" spellcheck="false"></textarea>
                     </div>
-                    <div class="form-group" data-setup-system="linux">
+                    <div class="form-group" data-setup-system="linux" data-setup-not-proxmox>
                         <label for="dp-setup-mirror" data-i18n="setup.mirror"></label>
                         <select id="dp-setup-mirror"></select>
                     </div>
@@ -2300,7 +2302,7 @@
                             <div class="checkbox-group"><input type="checkbox" id="dp-setup-key-forget"><label for="dp-setup-key-forget" data-i18n="setup.product_key_remove"></label></div>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" data-setup-system="linux windows">
                         <label for="dp-setup-commands" data-i18n="setup.commands"></label>
                         <textarea id="dp-setup-commands" rows="4" spellcheck="false" aria-describedby="dp-setup-commands-help"></textarea>
                         <small id="dp-setup-commands-help" class="setup-help" data-i18n="setup.commands_help"></small>

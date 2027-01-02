@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -573,7 +574,7 @@ docker logs bootimus | grep TFTP
 curl http://192.168.1.10:8080/menu.ipxe
 
 # Check if ISOs are available
-curl -u admin:password http://192.168.1.10:8081/api/images
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.10:8081/api/images
 
 # Verify client has network access to HTTP port
 telnet 192.168.1.10 8080

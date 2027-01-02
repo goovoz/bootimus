@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "profiles": [
     {
       "id": "ubuntu",
@@ -127,7 +127,7 @@
     },
     {
       "id": "proxmox",
-      "display_name": "Proxmox VE",
+      "display_name": "Proxmox",
       "family": "debian",
       "filename_patterns": ["proxmox-ve", "proxmox"],
       "kernel_paths": ["/boot/linux26"],
@@ -135,7 +135,30 @@
       "squashfs_paths": [],
       "default_boot_params": "initrd=initrd ramdisk_size=16777216 rw quiet",
       "auto_install_type": "proxmox",
-      "boot_method": "kernel"
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Official)",
+          "base": "https://download.proxmox.com/iso"
+        }
+      ],
+      "releases": [
+        {
+          "label": "Virtual Environment 9.3 (amd64)",
+          "path": "/proxmox-ve_9.3-1.iso",
+          "sha256": "cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36"
+        },
+        {
+          "label": "Backup Server 4.2 (amd64)",
+          "path": "/proxmox-backup-server_4.2-1.iso",
+          "sha256": "2fb299deac3929253712c9c3dfc9237edbe70af83c8848467616b771a1d5453e"
+        },
+        {
+          "label": "Mail Gateway 9.1 (amd64)",
+          "path": "/proxmox-mail-gateway_9.1-1.iso",
+          "sha256": "79402f6398c50a76fca66a32c3c0a50da3f71d35c1d7a1bea022e4b1c6c864d6"
+        }
+      ]
     },
     {
       "id": "truenas-scale",
@@ -146,7 +169,20 @@
       "initrd_paths": ["/initrd.img"],
       "squashfs_paths": ["/live/filesystem.squashfs"],
       "default_boot_params": "initrd=initrd boot=live ip=dhcp fetch={{BASE_URL}}/isos/{{FILENAME}} systemd.mount-extra=/run/live/medium:/cdrom:none:bind,ro systemd.mask=mount-cd.service",
-      "boot_method": "kernel"
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Official)",
+          "base": "https://download.sys.truenas.net"
+        }
+      ],
+      "releases": [
+        {
+          "label": "25.10.2.1 Goldeye (amd64)",
+          "path": "/TrueNAS-SCALE-Goldeye/25.10.2.1/TrueNAS-SCALE-25.10.2.1.iso",
+          "sha256": "8893779b90e666a9e999daca3ed996be7ee264e6aa3ca802453d71929b7c70a1"
+        }
+      ]
     },
     {
       "id": "debian",
@@ -276,6 +312,38 @@
           "verify_signatures": true,
           "trusted_keys": ["2AC0A42EFB0B5CBC7A0402ED4DC95B6D7BE9892E", "3572FA2A1B067F22C58AF155F8B821B42A6FDCD7", "69E6471E3AE065297529832E6BA0F5A2037F4F41", "99B6618472A3B3B814185BAED7D3D823B88BDB9B", "D8AFDDA07A5B6EDFA7D8CCDAD6D055F927843F1C"],
           "keyring_package": "archlinux-keyring"
+        }
+      ]
+    },
+    {
+      "id": "omarchy",
+      "display_name": "Omarchy",
+      "family": "arch",
+      "filename_patterns": [
+        "omarchy"
+      ],
+      "kernel_paths": [
+        "/arch/boot/x86_64/vmlinuz-linux-omarchy"
+      ],
+      "initrd_paths": [
+        "/arch/boot/x86_64/initramfs-linux-omarchy.img"
+      ],
+      "squashfs_paths": [
+        "/arch/x86_64/airootfs.sfs"
+      ],
+      "default_boot_params": "initrd=initrd archisobasedir=arch archiso_nbd_srv={{SERVER_ADDR}} archiso_nbd_name={{FILENAME}} copytoram=n ip=dhcp BOOTIF={{MAC}} initramfs_options=size=90% initramfs_async=0",
+      "auto_install_type": "",
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Omarchy)",
+          "base": "https://iso.omarchy.org"
+        }
+      ],
+      "releases": [
+        {
+          "label": "4.6.3 (x86_64)",
+          "path": "/omarchy-4.6.3-x86.iso"
         }
       ]
     },

@@ -150,7 +150,7 @@ func ChecksumURLFor(isoURL, checksumPath string) string {
 
 func DiscoverChecksum(ctx context.Context, isoURL, filename string) (string, string, error) {
 	var lastErr error = ErrChecksumNotFound
-	for _, candidate := range ChecksumFileCandidates {
+	for _, candidate := range append([]string{filename + ".sha256"}, ChecksumFileCandidates...) {
 		candidateURL := ChecksumURLFor(isoURL, candidate)
 		if candidateURL == "" {
 			continue

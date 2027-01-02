@@ -2,6 +2,8 @@
 
 Полное руководство по использованию админ-интерфейса Bootimus и REST API.
 
+О необязательных глобальном пароле и паролях отдельных образов см. [пароли меню загрузки](boot-passwords.md).
+
 ## Оглавление
 
 - [Доступ к админ-панели](#доступ-к-админ-панели)
@@ -182,8 +184,10 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
+# NB Параметр `filename` необязателен. Если он не задан, имя берётся из параметра `url`.
 
 # Отслеживание прогресса
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -234,7 +238,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 - Установщик сам тянет пакеты из интернета во время установки
 - Всегда свежие пакеты
 
-См. [поддержку netboot](images.md#netboot-support) для подробностей.
+См. [поддержку netboot](images.md#поддержка-netboot) для подробностей.
 
 ### Сканирование ISO
 
@@ -464,6 +468,7 @@ GET /api/stats
 | `POST` | `/api/assign-images` | Назначить образы клиенту |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Сформировать iPXE-скрипт, который получил бы клиент (без побочных эффектов; опустите `mac` для анонимного меню) |
 | `GET` / `POST` | `/api/clients/menu-preview/request` | Ответить на последующий запрос эмулируемого меню, например на проверку пароля, без побочных эффектов. `POST` передаёт пароли в теле запроса и требует администратора и HTTPS |
+| `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Объединённая лента активности одного клиента (загрузки, установки, задания с образами дисков, запросы proxyDHCP и — для администраторов — записи аудита), сначала новые. Передайте `next_before` обратно без изменений в виде URL-encoded значения `before`, чтобы листать события с одинаковыми метками времени, не пропуская их. Метки времени RFC 3339 по-прежнему принимаются как исключающие границы по времени. |
 
 #### Images
 
@@ -521,6 +526,31 @@ GET /api/stats
 #### Kubernetes
 
 Образы узлов, кластеры и машины Omni: endpoints перечислены в [руководстве по Kubernetes](kubernetes.md#api).
+
+#### Deployment Profiles
+
+| Метод | Эндпоинт | Описание |
+|--------|----------|-------------|
+| `GET` | `/api/deployment-profiles` | Список профилей с числом клиентов и групп, использующих каждый |
+| `POST` | `/api/deployment-profiles` | Создать: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
+| `PUT` | `/api/deployment-profiles?id=<id>` | Обновить профиль |
+| `DELETE` | `/api/deployment-profiles?id=<id>` | Удалить профиль и убрать его у клиентов и групп |
+| `GET` | `/api/clients/effective?mac=<MAC>` | Действующие настройки клиента и источник каждого значения |
+
+Клиенты и группы клиентов принимают `profile_id` в телах запросов на обновление. См. [руководство по профилям развёртывания](deployment-profiles.md).
+
+#### Enrolment Rules
+
+| Метод | Эндпоинт | Описание |
+|--------|----------|-------------|
+| `GET` | `/api/enrolment-rules` | Список правил в порядке приоритета с числом срабатываний |
+| `POST` | `/api/enrolment-rules` | Создать: `{name, priority, enabled, mac_prefix, manufacturer_contains, product_contains, serial_pattern, uuid_prefix, firmware, client_group_id, profile_id, make_static, name_pattern}` |
+| `PUT` | `/api/enrolment-rules?id=<id>` | Обновить правило |
+| `DELETE` | `/api/enrolment-rules?id=<id>` | Удалить правило; зарегистрированные им клиенты сохраняют свои настройки |
+| `POST` | `/api/enrolment-rules/test` | Пробный прогон тела правила по существующим клиентам |
+| `POST` | `/api/enrolment-rules/apply` | Выполнить все включённые правила для обнаруженных клиентов, которыми никто не управляет |
+
+См. [Правила авторегистрации](deployment-profiles.md#правила-авторегистрации).
 
 #### Downloads
 

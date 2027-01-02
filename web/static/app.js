@@ -7274,8 +7274,10 @@ async function loadClientGroups() {
             document.getElementById('client-groups-table').innerHTML = '<p class="alert alert-error">Failed to load client groups</p>';
             return;
         }
+        const before = JSON.stringify(clientGroups);
         clientGroups = data.data || [];
         renderClientGroupsTable();
+        if (clients.length && JSON.stringify(clientGroups) !== before) renderClientsTable();
     } catch (err) {
         console.error('Failed to load client groups:', err);
     }

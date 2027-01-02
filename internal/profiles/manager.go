@@ -169,23 +169,9 @@ func (m *Manager) MatchProfile(filename string) (*models.DistroProfile, error) {
 func matchProfile(profiles []*models.DistroProfile, filename string) (*models.DistroProfile, error) {
 	filenameLower := strings.ToLower(filename)
 
-	for _, p := range profiles {
-		if p.Custom {
-			for _, pattern := range p.FilenamePatterns {
-				if strings.Contains(filenameLower, strings.ToLower(pattern)) {
-					return p, nil
-				}
-			}
-		}
-	}
-
-	for _, p := range profiles {
-		if !p.Custom {
-			for _, pattern := range p.FilenamePatterns {
-				if strings.Contains(filenameLower, strings.ToLower(pattern)) {
-					return p, nil
-				}
-			}
+	for _, custom := range []bool{true, false} {
+		if p := longestPatternMatch(profiles, filenameLower, custom); p != nil {
+			return p, nil
 		}
 	}
 
@@ -202,6 +188,22 @@ func matchProfile(profiles []*models.DistroProfile, filename string) (*models.Di
 	}
 
 	return nil, fmt.Errorf("no matching profile for %s", filename)
+}
+
+func longestPatternMatch(profiles []*models.DistroProfile, filename string, custom bool) *models.DistroProfile {
+	var found *models.DistroProfile
+	longest := 0
+	for _, p := range profiles {
+		if p.Custom != custom {
+			continue
+		}
+		for _, pattern := range p.FilenamePatterns {
+			if len(pattern) > longest && strings.Contains(filename, strings.ToLower(pattern)) {
+				found, longest = p, len(pattern)
+			}
+		}
+	}
+	return found
 }
 
 func (m *Manager) GetBootParams(distroID string, hasSquashfs bool) string {

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -112,16 +114,63 @@ func TestBuildKernelBootSectionNoAutoInstall(t *testing.T) {
 	}
 }
 
-func TestBuildKernelBootSectionProxmoxLoadsISOAsSecondInitrd(t *testing.T) {
+func TestBuildKernelBootSectionProxmoxSendsTheISOWithTheInitrd(t *testing.T) {
 	img := &models.Image{ID: 7, Filename: "proxmox-ve_9.1-1.iso", Enabled: true, BootMethod: "kernel", Distro: "proxmox", BootParams: "initrd=initrd ramdisk_size=16777216 rw quiet"}
 	mb := testMenuBuilder(map[uint]string{7: "proxmox"})
 
 	out := mb.buildKernelBootSection(img, "proxmox-ve_9.1-1.iso", "proxmox-ve_9.1-1")
-	if !strings.Contains(out, "initrd http://10.0.0.1:8080/boot/proxmox-ve_9.1-1/initrd\n") {
-		t.Errorf("expected the installer initrd line, got:\n%s", out)
+	if !strings.Contains(out, "initrd --name initrd http://10.0.0.1:8080/isos/proxmox-ve_9.1-1.iso?mac=aa:bb:cc:dd:ee:ff&installer=1&answer=1 || goto failed\n") || strings.Contains(out, "/boot/proxmox-ve_9.1-1/initrd") {
+		t.Errorf("expected one initrd that holds the ISO, got:\n%s", out)
 	}
-	if !strings.Contains(out, "initrd http://10.0.0.1:8080/isos/proxmox-ve_9.1-1.iso?mac=aa:bb:cc:dd:ee:ff proxmox.iso\n") {
-		t.Errorf("expected the ISO to be loaded as proxmox.iso, got:\n%s", out)
+}
+
+func TestOmarchyBootsFromItsISOOverNBD(t *testing.T) {
+	content, err := os.ReadFile("../profiles/distro-profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var embedded struct {
+		Profiles []struct {
+			ID     string `json:"id"`
+			Params string `json:"default_boot_params"`
+		} `json:"profiles"`
+	}
+	if err := json.Unmarshal(content, &embedded); err != nil {
+		t.Fatal(err)
+	}
+	var params string
+	for _, profile := range embedded.Profiles {
+		if profile.ID == "omarchy" {
+			params = profile.Params
+		}
+	}
+	img := &models.Image{ID: 9, Filename: "My Desktops/omarchy-4.6.3-x86.iso", Enabled: true, BootMethod: "kernel", Distro: "omarchy", BootParams: params}
+	section := func(mb *MenuBuilder) string {
+		return mb.buildKernelBootSection(img, encodePathSegments(img.Filename), "My%20Desktops/omarchy-4.6.3-x86")
+	}
+
+	mb := testMenuBuilder(nil)
+	mb.nbdReady = true
+	out := section(mb)
+	for _, want := range []string{
+		"kernel http://10.0.0.1:8080/boot/My%20Desktops/omarchy-4.6.3-x86/vmlinuz initrd=initrd ",
+		" archiso_nbd_srv=10.0.0.1 archiso_nbd_name=My%20Desktops/omarchy-4.6.3-x86.iso copytoram=n ",
+		" ip=dhcp BOOTIF=aa:bb:cc:dd:ee:ff ",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "archiso_http_srv") {
+		t.Errorf("the HTTP method leaves out the installer image:\n%s", out)
+	}
+
+	remote := testMenuBuilder(nil)
+	remote.nbdReady, remote.remoteImages = true, map[uint]bool{9: true}
+	for name, mb := range map[string]*MenuBuilder{"NBD is off": testMenuBuilder(nil), "the ISO is on the primary": remote} {
+		if out := section(mb); strings.Contains(out, "kernel ") || !strings.Contains(out, "needs the NBD server") {
+			t.Errorf("when %s, the menu should say so:\n%s", name, out)
+		}
 	}
 }
 

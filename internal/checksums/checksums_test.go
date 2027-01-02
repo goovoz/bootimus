@@ -84,6 +84,21 @@ func TestDiscoverChecksumTriesCandidatesInOrder(t *testing.T) {
 	}
 }
 
+func TestDiscoverChecksumReadsTheFileNextToTheISO(t *testing.T) {
+	sum := strings.Repeat("3c", 32)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/omarchy-4.6.3-x86.iso.sha256" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(sum + "  omarchy-4.6.3-x86.iso\n"))
+	}))
+	defer srv.Close()
+	if got, _, err := DiscoverChecksum(context.Background(), srv.URL+"/omarchy-4.6.3-x86.iso", "omarchy-4.6.3-x86.iso"); err != nil || got != sum {
+		t.Fatalf("got %q, err %v", got, err)
+	}
+}
+
 func TestFetchChecksumAtMatchesTheWholePath(t *testing.T) {
 	right, wrong := strings.Repeat("1a", 32), strings.Repeat("2b", 32)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

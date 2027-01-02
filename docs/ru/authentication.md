@@ -363,7 +363,7 @@ export BOOTIMUS_OIDC_ALLOWED_GROUPS=bootimus-operators
 export BOOTIMUS_OIDC_DISPLAY_NAME=Authentik
 ```
 
-URL издателя (issuer) показан на странице обзора провайдера в Authentik как **OpenID Configuration Issuer** и всегда заканчивается на `/application/o/<slug приложения>/`.
+URL издателя (issuer) показан на странице обзора провайдера в Authentik как **OpenID Configuration Issuer** и всегда заканчивается на `/application/o/<application slug>/`.
 
 ### Пример Keycloak
 

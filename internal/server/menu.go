@@ -8,6 +8,7 @@ import (
 	"bootimus/internal/models"
 	"bootimus/internal/profiles"
 	"bootimus/internal/tools"
+	"bootimus/internal/unattended"
 	"fmt"
 	"log"
 	"net/url"
@@ -18,6 +19,8 @@ import (
 	"strings"
 )
 
+const standardNBDPort = 10809
+
 type MenuBuilder struct {
 	images             []models.Image
 	groups             []*models.ImageGroup
@@ -26,6 +29,7 @@ type MenuBuilder struct {
 	serverAddr         string
 	httpPort           int
 	nfsPort            int
+	nbdReady           bool
 	groupStack         []uint
 	enabledTools       []tools.EnabledTool
 	nextBootImageID    uint
@@ -157,6 +161,7 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		serverAddr:         s.config.ServerAddr,
 		httpPort:           s.config.HTTPPort,
 		nfsPort:            s.config.NFSPort,
+		nbdReady:           s.config.NBDEnabled && s.config.NBDPort == standardNBDPort,
 		enabledTools:       enabledTools,
 		nextBootImageID:    nbID,
 		profileManager:     s.config.ProfileManager,
@@ -561,6 +566,9 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 	if drops := mb.dropsBootParam[img.ID]; drops != nil {
 		bootParams = strings.Join(slices.DeleteFunc(strings.Fields(bootParams), drops), " ")
 	}
+	if hasParam(bootParams, "archiso_nbd_srv") && (!mb.nbdReady || mb.remoteImages[img.ID]) {
+		return "echo This image needs the NBD server of Bootimus on port 10809, and its ISO on this server.\nprompt Press a key to go back ||\n"
+	}
 	if bootParams != "" {
 		bootParams = " " + bootParams
 	}
@@ -608,10 +616,18 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 			initrdPath = encodePathSegments(img.InitrdOverride)
 			initrdName = "--name initrd "
 		}
+		if img.Distro == autoinstall.DistroProxmox && !hasParam(bootParams, "initramfs_options") {
+			bootParams += " initramfs_options=size=90%"
+		}
 		sb.WriteString(fmt.Sprintf("kernel %s/boot/%s/%s%s%s\n", baseURL, cacheDir, kernelPath, autoInstallParam, bootParams))
-		sb.WriteString(fmt.Sprintf("initrd %s%s/boot/%s/%s\n", initrdName, baseURL, cacheDir, initrdPath))
 		if img.Distro == autoinstall.DistroProxmox {
-			sb.WriteString(fmt.Sprintf("initrd %s/isos/%s?mac=%s proxmox.iso\n", baseURL, encodedFilename, mb.macAddress))
+			answer := ""
+			if mb.autoInstallTypes[img.ID] == autoinstall.TypeProxmox {
+				answer = "&answer=1"
+			}
+			sb.WriteString(fmt.Sprintf("initrd --name initrd %s/isos/%s?mac=%s&installer=1%s || goto failed\n", baseURL, encodedFilename, mb.macAddress, answer))
+		} else {
+			sb.WriteString(fmt.Sprintf("initrd %s%s/boot/%s/%s\n", initrdName, baseURL, cacheDir, initrdPath))
 		}
 		if img.ShimPath != "" {
 			sb.WriteString(fmt.Sprintf("iseq ${platform} efi && shim %s/boot/%s/%s ||\n", baseURL, cacheDir, encodePathSegments(img.ShimPath)))
@@ -637,7 +653,12 @@ func (mb *MenuBuilder) buildAutoInstallParam(img *models.Image, baseURL, encoded
 		return fmt.Sprintf(" inst.ks=%s", installURL)
 	case autoinstall.TypeAutoinstall:
 		return fmt.Sprintf(" autoinstall ds=nocloud-net;s=%s/autoinstall/%s/mac/%s/", baseURL, encodedFilename, mb.macAddress)
+	case autoinstall.TypeProxmox:
+		return " " + unattended.ProxmoxStartParam
 	case autoinstall.TypeScript:
+		if img.Distro == autoinstall.DistroTrueNAS {
+			return " " + unattended.TrueNASParam(installURL)
+		}
 		return fmt.Sprintf(" script=%s", installURL)
 	case autoinstall.TypeAutoYaST:
 		return fmt.Sprintf(" autoyast=%s", installURL)

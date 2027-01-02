@@ -10,6 +10,11 @@ const (
 	PreferSettings = "settings"
 )
 
+const (
+	maxComparedLines = 1 << 20
+	maxComparedPairs = 16 << 20
+)
+
 type Conflict struct {
 	Edits    string `json:"edits"`
 	Settings string `json:"settings"`
@@ -106,7 +111,7 @@ func changes(from, to []string) []change {
 	if len(a) == 0 && len(b) == 0 {
 		return nil
 	}
-	if len(a)*len(b) > 16<<20 {
+	if len(a) > maxComparedLines || len(b) > maxComparedLines || len(a)*len(b) > maxComparedPairs {
 		return []change{{start: head, end: head + len(a), lines: slices.Clone(b)}}
 	}
 	width := len(b) + 1

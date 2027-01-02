@@ -2,102 +2,68 @@
   <img src="logos/bootimus_logo_none_bg.png" alt="bootimus">
 </p>
 
-# Modern PXE/HTTP Boot Server
+<p align="center">
+  A PXE and HTTP boot server with a web interface, in a single binary.
+</p>
 
-[![Sponsor Bootimus](https://img.shields.io/badge/Sponsor-Bootimus-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/garybowers)
+<p align="center">
+  <a href="https://github.com/garybowers/bootimus/releases/latest"><img src="https://img.shields.io/github/v/release/garybowers/bootimus" alt="Latest release"></a>
+  <a href="https://hub.docker.com/r/garybowers/bootimus"><img src="https://img.shields.io/docker/pulls/garybowers/bootimus" alt="Docker pulls"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/garybowers/bootimus" alt="Licence"></a>
+  <a href="https://github.com/sponsors/garybowers"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a>
+</p>
 
-**A production-ready, self-contained PXE and HTTP boot server** written in Go with embedded iPXE bootloaders, SQLite/PostgreSQL support, and a full-featured web admin interface. Deploy in seconds with a single binary or Docker container.
+Drop in some ISOs, network-boot a machine, pick one from the menu. Bootimus brings its own iPXE bootloaders, TFTP and HTTP servers and database, and it can sit next to your existing DHCP server without changing it. When picking from a menu gets old, it can also install machines by itself.
 
-## The Road to 1.0
+![The image list in the web interface](docs/screenshots/images.png)
 
-Most of what 1.0 needs is built. What it needs now is testing on more real machines: nearly all automated testing happens in virtual machines, and those can't show how a real network card, server board or storage box behaves.
+> [!NOTE]
+> Bootimus is not at 1.0 yet. Expect the odd rough edge, and please [open an issue](https://github.com/garybowers/bootimus/issues) when you find one. [What is left before 1.0](#roadmap)
 
-**[Sponsoring Bootimus](https://github.com/sponsors/garybowers) helps buy test hardware**, such as:
-
-- Servers and business PCs with remote management (IPMI, Redfish and Intel AMT)
-- A range of network cards, and machines with BIOS, UEFI and Secure Boot
-- Disks and network storage for disk imaging and iSCSI
-- ARM boards such as the Raspberry Pi
-
-**Tested so far on real hardware:**
-
-- Lenovo ThinkPad T14s Gen 4 (AMD)
-- Lenovo ThinkPad X1 Carbon Gen 9
-- Star Labs StarBook Mk VI
-
-Can't sponsor? Trying Bootimus on your own hardware and [telling us what worked or didn't](https://github.com/garybowers/bootimus/issues) helps just as much. See the [roadmap](#roadmap) for what's left.
-
-## Website live
-### [https://bootimus.com/](https://bootimus.com/)
-
-## There Be Dragons!
-
-This is an early-stage work-in-progress project - there may be bugs. Please raise an issue for any unexpected behaviour you encounter.
-
-### AI Disclosure
-
-I've used Claude CLI to help with some parts of this project - mostly making the web UI pretty, as I'm NOT a frontend developer. I also used it to generate the docs, but I review them manually - no automatically-generated AI code goes into the project without review from myself.
+Website: [bootimus.com](https://bootimus.com/)
 
 ## Features
 
-- **Single binary, zero config**: Everything bundled - bootloaders, web UI, database. Just run it
-- **Standalone PXE**: Built-in proxyDHCP responder lets Bootimus drive PXE on any LAN without touching the existing DHCP server
-- **50+ distro support**: Automatic kernel/initrd extraction with a generic fallback scanner for unknown ISOs, plus OpenBSD and NetBSD netboot through their own loaders (new, feedback welcome)
-- **Hands-off installs**: Tick machines, click Install, and get Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch or Windows with your accounts, SSH keys, disk and packages. No answer file to write, and it never installs twice by itself
-- **Answer file editor**: Fill in a form and get a complete kickstart, preseed, autoinstall, Arch script or autounattend.xml. Change anything else in the raw file, and your edits stay when you change the form. Or upload your own
-- **Unattended Windows install** (opt-in): PXE-boot Windows 10/11 end-to-end — Bootimus hosts the install media over SMB and auto-launches `setup.exe`. Requires `samba` on the host (bundled in the Docker image)
-- **Built-in diagnostic tools**: GParted, Clonezilla, Memtest86+, SystemRescue, ShredOS, Netboot.xyz - one-click download and enable from the admin UI
-- **Custom tools**: Add your own PXE-bootable tools with configurable boot methods (kernel, chain, memdisk)
-- **WinPE and rescue media**: Boot Strelec, Active@ Boot Disk and other wimboot-compatible ISOs, choosing which WIM to load
-- **Custom boot script**: Replace the generated iPXE commands for any image with your own script when an image needs special handling
-- **NFS boot for large live ISOs**: Serve Ubuntu, Linux Mint and other casper live images over NFS when the ISO does not fit in the client's RAM
-- **Checksums and update notices**: Downloads from the catalogue are verified against SHA-256 checksums, and images and tools show a badge when a newer release is available
-- **Per-client access control**: Assign specific images per MAC address, toggle public image visibility per client
-- **Deployment profiles**: Bundle an image, install settings (users, passwords, SSH keys, packages) or your own auto-install file, a SAN target, bootloader set and a first-boot action, assign the bundle to clients or groups, and it is resolved at every boot
-- **Auto-enrolment rules**: Match new machines on MAC prefix, manufacturer, product, serial, UUID or firmware and drop them into the right group and profile, named and static, on their first boot
-- **Client auto-discovery**: Clients are automatically detected when they PXE boot, like DHCP leases - promote to static when ready
-- **Next boot action**: Set a one-time boot image for a client with optional Wake-on-LAN - auto-clears after use
-- **Boot menu passwords**: Optional password on the network-boot menu and on individual images, with local boot still available from the locked menu
-- **Disk capture and deploy**: Image a client's disk with the bundled Clonezilla and restore it to one client or a whole client group on their next PXE boot
-- **iSCSI and AoE boot**: Point a client or group at a SAN target, with CHAP, and make it the default boot entry
-- **Sidero Omni** (new, not yet tested against a real Omni account): Paste the PXE link from Omni, choose machines, and they network-boot from a local copy and join Omni by themselves
-- **Kubernetes clusters**: Boot Talos Linux and Flatcar nodes with your own machine configs, filled in for each machine
-- **Install completion tracking**: Kickstart, preseed, cloud-init and autounattend call back when an install finishes, so each client shows its install state and fires a webhook
-- **BMC power control**: Power clients on, off or restart them over Redfish or Intel AMT, per client or in bulk across a client group
-- **Remote console**: Open an Intel AMT Serial-over-LAN or IPMI console in the browser straight from the client page
-- **Arranged boot menus**: Build submenus, reorder and regroup images and tools, and add headings by dragging or with the keyboard
-- **Boot menu preview**: Use any client's boot menu in an emulator, test boot passwords and read the exact iPXE script, without touching the client's state
-- **PXE Debug page**: Every DHCP request the built-in proxyDHCP sees, with the decision taken, live in the admin UI
-- **Hardware inventory**: Automatic collection of CPU, memory, manufacturer, serial number, and NIC info from PXE clients
-- **JWT authentication**: Secure token-based auth with a dedicated login page, optional TOTP two-factor and lockout after repeated failed logins
-- **API tokens**: Long-lived read-only or admin tokens for scripts and integrations, revocable at any time
-- **Admin TLS**: Serve the admin interface over HTTPS with your own certificate or a generated self-signed one
-- **LDAP/Active Directory**: Optional LDAP backend with group-based admin access - local accounts always work as fallback
-- **OIDC single sign-on**: Sign in through Authentik, Keycloak, Microsoft Entra ID, Google or any OpenID Connect provider, with users created on first sign-in and admin rights mapped from groups or user lists
-- **Read-only role**: Non-admin users can view clients, images and boot activity without being able to change anything or see BMC passwords
-- **Audit log**: Every change made through the admin API is recorded with user, action and result, and can be forwarded as a webhook
-- **Housekeeping**: Configurable retention for boot logs, inventory history, audit entries and stale discovered clients, with a data directory usage view
-- **Backup and restore**: Download a backup of the database and settings, and restore one from the UI
-- **Configuration as a file**: Export clients, groups, images, profiles and the menu as one readable YAML file without passwords, for example for Git, and import it again. Missing ISOs can be downloaded and checked afterwards
-- **Multi-site**: Read-only replicas at branch sites mirror a primary and boot local clients from local copies
-- **Swappable bootloaders**: Ship with embedded iPXE, or bring your own custom bootloader sets
-- **UEFI Secure Boot**: A built-in Microsoft-signed shim bootloader set boots clients with Secure Boot enabled, with no certificate enrolment
-- **Raspberry Pi netboot**: Pi 3 and Pi 4 boards boot with no SD card — embedded UEFI firmware served over TFTP
-- **Modern admin UI**: Sidebar navigation, consistent toolbars, real-time colour-coded logs, REST API with a generated OpenAPI document
-- **Background jobs**: Downloads, extractions, mirror syncs, unattended installs and disk imaging carry on when you leave the page, with progress, cancel and retry in the title bar
-- **Accessibility**: Built towards WCAG 2.2 AA, with keyboard control, screen reader labels, checked contrast in light and dark, and small-screen navigation
-- **Multilingual**: Admin UI in English, German, French, Spanish, Italian, Dutch, Russian and Simplified Chinese
-- **Public files**: Host files that every PXE client can download, alongside files that belong to a single image
-- **Package mirrors**: Local copies of Arch, Debian, Ubuntu, Fedora or any other pacman, apt or rpm repository, with snapshots and rollback. Updates reach your machines automatically or after you approve them, single packages can be held at a version, and everything is stored on any disk, folder or NAS share you choose
-- **Prometheus metrics**: `/metrics` on the admin port reports boot attempts, TFTP and HTTP boot requests, proxyDHCP offers, active sessions and client and image counts
-- **Multi-database**: SQLite out of the box, PostgreSQL for production
-- **Docker and bare metal**: Multi-arch images (amd64/arm64) or a single static binary
+**Booting**
+
+- Boots ISOs of most Linux distributions, Windows, WinPE rescue disks and the BSDs. See [what works](#supported-distributions)
+- BIOS, UEFI, Secure Boot with Microsoft-signed bootloaders, and Raspberry Pi 3 and 4
+- Built-in proxyDHCP, so your router needs no PXE settings
+- Submenus you arrange by dragging, boot passwords, and a menu preview that runs in the browser
+- iSCSI and AoE boot, NFS for live ISOs that don't fit in RAM, and your own iPXE script per image
+- GParted, Clonezilla, Memtest86+ and [other tools](#boot-tools) one click away
+
+**Installing**
+
+- Unattended installs of Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch, Windows, Proxmox and TrueNAS: fill in accounts, SSH keys, disk and packages, tick the machines and click Install
+- An editor for kickstart, preseed, autoinstall and autounattend.xml files, as a form or as the raw file
+- Capture a disk with Clonezilla and restore it to one machine or a whole group
+- Kubernetes nodes with Talos or Flatcar, or joined to Sidero Omni (not yet tested with a real Omni account)
+- Local mirrors of pacman, apt and rpm repositories, with snapshots and packages you can hold back
+
+**Managing machines**
+
+- New machines show up by themselves. Rules can name them and put them in the right group
+- Choose which images each machine or group may boot, and what it boots next
+- Wake-on-LAN, Redfish and Intel AMT power control, and a serial console in the browser
+- Hardware inventory, boot history and live logs
+
+**Running it**
+
+- SQLite by default, or PostgreSQL
+- LDAP, Active Directory and OpenID Connect sign-in, two-factor codes, a read-only role and an audit log
+- REST API with an OpenAPI document, API tokens, webhooks and Prometheus metrics
+- Backups, read-only replicas for branch sites, and the configuration as one YAML file you can keep in Git
+- A web interface in eight languages that works with a keyboard and a screen reader
 
 ## Screenshots
 
-| Admin Dashboard | Upload ISOs | Download from URL |
-|----------------|-------------|-------------------|
-| ![Admin Interface](docs/admin_1.png) | ![Upload](docs/admin_2.png) | ![Download](docs/admin_3.png) |
+| | |
+|---|---|
+| ![Client list](docs/screenshots/clients.png) | ![Boot menu with preview](docs/screenshots/boot-menu.png) |
+| Machines, their groups and how their installs are going | The boot menu, with a preview you can click through |
+| ![Answer file editor](docs/screenshots/answer-file.png) | ![The page of one machine](docs/screenshots/client.png) |
+| A preseed file made from a form, still editable by hand | One machine, in the light theme |
 
 ## Quick Start
 
@@ -114,6 +80,7 @@ docker run -d \
   -p 69:69/udp \
   -p 8080:8080/tcp \
   -p 8081:8081/tcp \
+  -p 10809:10809/tcp \
   -v $(pwd)/data:/data \
   garybowers/bootimus:latest
 
@@ -124,10 +91,9 @@ docker logs bootimus | grep "Password"
 open http://localhost:8081
 ```
 
-Docker icons are available in [`logos/`](logos/), for example `bootimus_logo_square_ulow.png`.
-Ex.: it can be used with unraid with: https://raw.githubusercontent.com/garybowers/bootimus/main/logos/bootimus_logo_square_ulow.png
+Then add an ISO in the web interface, and turn on network boot on a machine. If nothing else on your network answers PXE requests, let Bootimus do it with the [built-in proxyDHCP](#dhcp-configuration). On Docker that needs host or macvlan networking.
 
-On Unraid you can find an App/Template called "bootimus" for easy installation. Consider using a "custom network" with an dedicated ip address for bootimus docker.
+On Unraid, install the "bootimus" app and give it its own IP address on a custom network. There are [icons for your dashboard](logos/) too.
 
 ### Standalone Binary
 
@@ -181,6 +147,8 @@ $ systemctl start bootimus
 
 ## Documentation
 
+The guides are available in [English](docs/en), [Deutsch](docs/de), [Español](docs/es), [Français](docs/fr), [Русский](docs/ru) and [简体中文](docs/zh-CN).
+
 - **[Deployment Guide](docs/en/deployment.md)** - Docker, binary, networking, and storage
 - **[Image Management](docs/en/images.md)** - Upload ISOs, extract kernels, netboot support
 - **[USB Appliance](docs/en/appliance.md)** - Flashable Alpine+bootimus image for portable PXE servers, with pre-built images attached to each release
@@ -200,6 +168,34 @@ $ systemctl start bootimus
 - **[Boot Menu Passwords](docs/en/boot-passwords.md)** - Password protection for the network-boot menu and for individual images
 - **[Custom iPXE with HTTPS](docs/en/custom-ipxe.md)** - Optional builder for iPXE loaders with HTTPS and embedded certificate trust
 - **[Raspberry Pi Netboot](docs/en/raspberry-pi.md)** - Netboot Pi 3 and Pi 4 family boards with no SD card
+
+## Supported Distributions
+
+### Arch-based
+- Arch Linux, Omarchy, CachyOS, EndeavourOS, Manjaro, Garuda, Artix, BlackArch, Parabola, SteamOS, SystemRescue
+
+### Debian/Ubuntu-based
+- Ubuntu (all flavours), Debian, Linux Mint, Pop!_OS, Kali, Parrot, Zorin, elementary OS, MX Linux, antiX, Devuan, PureOS, Deepin, LMDE, Tails, Raspberry Pi OS, TrueNAS SCALE, Proxmox
+
+**Omarchy** installs from its ISO over NBD, so clients must reach port 10809 on the server. See the [Image Management Guide](docs/en/images.md#omarchy).
+
+**Proxmox** and **TrueNAS** can install themselves too. Both load their whole ISO into memory: allow 6 GB for Proxmox VE 9.3 and 8 GB for TrueNAS 25.10. See [Install Without Writing a File](docs/en/auto-install.md#install-without-writing-a-file).
+
+### Red Hat-based
+- Fedora, Fedora Silverblue, Fedora CoreOS, Bazzite, CentOS, Rocky Linux, AlmaLinux, Oracle Linux, Nobara, Mageia
+
+### Other Linux
+- openSUSE, NixOS, Alpine, Gentoo, Void, Slackware, Solus, Tiny Core, Clear Linux, Flatcar Container Linux
+
+### Other
+- FreeBSD, DragonFly BSD
+- **OpenBSD and NetBSD** (new, feedback welcome) — booted through their own PXE loaders served over TFTP, see the [Image Management Guide](docs/en/images.md#openbsd-and-netbsd)
+- **Windows 7**, and **WinPE / rescue media** such as Strelec and Active@ Boot Disk, see the [Image Management Guide](docs/en/images.md#winpe-and-rescue-media)
+- **Windows 10/11** (via wimboot) — optional unattended install via SMB (see the [Windows Unattended Install](#windows-unattended-install---windows-smb) section). Needs `samba` on the host if enabled.
+
+For distributions not in this list, the **generic boot scanner** automatically walks the ISO filesystem to find kernel and initrd files and attempts to extract boot parameters from syslinux/grub configuration files.
+
+Need to add a new distro? Create a **custom distro profile** from the admin UI — no code change required. See the [Distro Profiles Guide](docs/en/distro-profiles.md). You can also contribute profiles to the official list via pull request.
 
 ## Boot Tools
 
@@ -225,48 +221,6 @@ You can add your own PXE-bootable tools via the **"+ Add Custom Tool"** button i
 - **Boot parameters**: With `{{HTTP_URL}}` placeholder for server URL substitution
 - **Download from URL**: Specify any HTTP/HTTPS URL for the tool files
 
-## Bootloader Management
-
-Bootimus ships with embedded iPXE bootloaders for UEFI (x86_64, ARM64) and Legacy BIOS. You can also use custom bootloader sets:
-
-1. Create a subfolder in `{data-dir}/bootloaders/` (e.g. `ipxe-custom/`), or in the directory set with `--bootloaders-dir`
-2. Place your custom bootloader files in it
-3. Select the set from the **Bootloaders** section in the admin UI
-
-The built-in set is always available as a fallback. Files not present in the active custom set are served from the built-in set automatically.
-
-When the built-in proxyDHCP server is enabled, clients can override the global
-set from the **Clients** page. Client settings take precedence over client-group
-settings, which take precedence over the globally active set. External DHCP
-servers cannot apply MAC-specific Bootimus settings and continue to use the
-globally active set.
-
-## Supported Distributions
-
-### Arch-based
-- Arch Linux, CachyOS, EndeavourOS, Manjaro, Garuda, Artix, BlackArch, Parabola, SteamOS, SystemRescue
-
-### Debian/Ubuntu-based
-- Ubuntu (all flavours), Debian, Linux Mint, Pop!_OS, Kali, Parrot, Zorin, elementary OS, MX Linux, antiX, Devuan, PureOS, Deepin, LMDE, Tails, Raspberry Pi OS, TrueNAS SCALE, Proxmox
-
-TrueNAS SCALE uses a dedicated installer profile. SCALE 25.10.2.1 was tested through installation and disk boot in UEFI QEMU with 8 GiB RAM; see the [Image Management Guide](docs/en/images.md#detection-patterns) for requirements and existing-image updates.
-
-### Red Hat-based
-- Fedora, Fedora Silverblue, Fedora CoreOS, Bazzite, CentOS, Rocky Linux, AlmaLinux, Oracle Linux, Nobara, Mageia
-
-### Other Linux
-- openSUSE, NixOS, Alpine, Gentoo, Void, Slackware, Solus, Tiny Core, Clear Linux, Flatcar Container Linux
-
-### Other
-- FreeBSD, DragonFly BSD
-- **OpenBSD and NetBSD** (new, feedback welcome) — booted through their own PXE loaders served over TFTP, see the [Image Management Guide](docs/en/images.md#openbsd-and-netbsd)
-- **Windows 7**, and **WinPE / rescue media** such as Strelec and Active@ Boot Disk, see the [Image Management Guide](docs/en/images.md#winpe-and-rescue-media)
-- **Windows 10/11** (via wimboot) — optional unattended install via SMB (see the [Windows Unattended Install](#windows-unattended-install---windows-smb) section). Needs `samba` on the host if enabled.
-
-For distributions not in this list, the **generic boot scanner** automatically walks the ISO filesystem to find kernel and initrd files and attempts to extract boot parameters from syslinux/grub configuration files.
-
-Need to add a new distro? Create a **custom distro profile** from the admin UI — no code change required. See the [Distro Profiles Guide](docs/en/distro-profiles.md). You can also contribute profiles to the official list via pull request.
-
 ## ISO Organisation
 
 ISOs can be organised into groups by placing them in subdirectories:
@@ -285,6 +239,63 @@ data/isos/
 Groups are auto-created on startup and when scanning for ISOs. They can also be managed manually via the admin UI.
 
 `{data-dir}/isos/` is the default location. Set `--iso-dir` to keep ISOs and their extracted boot files on another disk; see [Separate ISO and Bootloader Directories](docs/en/deployment.md#separate-iso-and-bootloader-directories).
+
+## Bootloader Management
+
+Bootimus ships with embedded iPXE bootloaders for UEFI (x86_64, ARM64) and Legacy BIOS. You can also use custom bootloader sets:
+
+1. Create a subfolder in `{data-dir}/bootloaders/` (e.g. `ipxe-custom/`), or in the directory set with `--bootloaders-dir`
+2. Place your custom bootloader files in it
+3. Select the set from the **Bootloaders** section in the admin UI
+
+The built-in set is always available as a fallback. Files not present in the active custom set are served from the built-in set automatically.
+
+When the built-in proxyDHCP server is enabled, clients can override the global
+set from the **Clients** page. Client settings take precedence over client-group
+settings, which take precedence over the globally active set. External DHCP
+servers cannot apply MAC-specific Bootimus settings and continue to use the
+globally active set.
+
+## DHCP Configuration
+
+Bootimus has two options for the DHCP side of PXE.
+
+### Option 1: Built-in proxyDHCP (recommended)
+
+Bootimus ships with a built-in proxyDHCP responder. Enable it and your existing DHCP server (router, Pi-hole, Windows DHCP, anything) needs **zero PXE configuration** — it keeps handing out IPs as normal, and Bootimus answers only the PXE-specific bits on the same broadcast domain.
+
+```bash
+bootimus serve --proxy-dhcp
+# or: BOOTIMUS_PROXY_DHCP_ENABLED=true
+```
+
+Binds UDP/67; needs `CAP_NET_BIND_SERVICE` or root. Off by default so existing installs aren't surprised.
+
+### Option 2: Configure your DHCP server manually
+
+If you'd rather keep PXE config on your existing DHCP server, point it at Bootimus. Example for ISC DHCP:
+
+```conf
+subnet 192.168.1.0 netmask 255.255.255.0 {
+    range 192.168.1.100 192.168.1.200;
+    next-server 192.168.1.10;  # Bootimus server IP
+
+    # Chain to HTTP after iPXE loads
+    if exists user-class and option user-class = "iPXE" {
+        filename "http://192.168.1.10:8080/menu.ipxe";
+    }
+    # UEFI systems
+    elsif option arch = 00:07 or option arch = 00:09 {
+        filename "ipxe.efi";
+    }
+    # Legacy BIOS
+    else {
+        filename "undionly.kpxe";
+    }
+}
+```
+
+See [DHCP Configuration Guide](docs/en/dhcp.md) for Dnsmasq, MikroTik, Ubiquiti, and more.
 
 ## Windows Unattended Install (`--windows-smb`)
 
@@ -348,126 +359,6 @@ services:
 - **Settings tab** shows live SMB status: `Enabled (N shares, port 445)`, `Disabled`, or `Requested but unavailable` if `smbd` is missing.
 - Patched Windows ISOs get an **SMB** chip in the image list.
 - The image-properties panel gains a **Patch SMB** / **Re-patch SMB** button for applying (or re-applying) the boot.wim patch without re-extracting.
-
-## Roadmap
-
-**Before 1.0**
-
-- Test disk imaging, remote consoles, remote power control, iSCSI and BSD booting on real hardware ([sponsoring helps](https://github.com/sponsors/garybowers))
-- Boot Ubuntu 26.04 with the NFS boot method
-
-**Later**
-
-- iPXE colour theming (blocked on iPXE firmware compatibility)
-
-## Why Bootimus Over iVentoy?
-
-| Feature | Bootimus | iVentoy |
-|---------|----------|---------|
-| **Language** | Go | C |
-| **Single Binary** | Yes | No |
-| **Embedded Bootloaders** | Yes | No |
-| **Standalone PXE** | Built-in proxyDHCP — no DHCP reconfig needed | Requires external DHCP changes |
-| **Database** | SQLite / PostgreSQL | File-based |
-| **Web UI** | Modern sidebar UI with REST API | Basic HTML |
-| **Authentication** | JWT + LDAP/AD + OIDC SSO, TOTP two-factor, API tokens | None |
-| **Admin TLS** | Built in, with self-signed option | No |
-| **Audit Log** | Every admin change recorded | No |
-| **Boot Logging** | Full tracking with live streaming | Limited |
-| **MAC-based ACL** | Granular per-client | No |
-| **ISO Upload** | Web upload + URL download | Manual copy |
-| **Boot Tools** | GParted, Clonezilla, Memtest86+, etc. | No |
-| **Disk Imaging** | Clonezilla capture and deploy from the UI | No |
-| **Remote Console** | AMT Serial-over-LAN and IPMI in the browser | No |
-| **Multi-Site** | Read-only branch replicas | No |
-| **Bootloader Management** | Swappable sets via UI | No |
-| **Docker Support** | Multi-arch | Limited |
-| **API-First** | RESTful API with OpenAPI document | No |
-| **Licence** | Apache 2.0 | Partly closed source; free edition for non-commercial use, paid Pro edition |
-
-## DHCP Configuration
-
-Bootimus has two options for the DHCP side of PXE.
-
-### Option 1: Built-in proxyDHCP (recommended)
-
-Bootimus ships with a built-in proxyDHCP responder. Enable it and your existing DHCP server (router, Pi-hole, Windows DHCP, anything) needs **zero PXE configuration** — it keeps handing out IPs as normal, and Bootimus answers only the PXE-specific bits on the same broadcast domain.
-
-```bash
-bootimus serve --proxy-dhcp
-# or: BOOTIMUS_PROXY_DHCP_ENABLED=true
-```
-
-Binds UDP/67; needs `CAP_NET_BIND_SERVICE` or root. Off by default so existing installs aren't surprised.
-
-### Option 2: Configure your DHCP server manually
-
-If you'd rather keep PXE config on your existing DHCP server, point it at Bootimus. Example for ISC DHCP:
-
-```conf
-subnet 192.168.1.0 netmask 255.255.255.0 {
-    range 192.168.1.100 192.168.1.200;
-    next-server 192.168.1.10;  # Bootimus server IP
-
-    # Chain to HTTP after iPXE loads
-    if exists user-class and option user-class = "iPXE" {
-        filename "http://192.168.1.10:8080/menu.ipxe";
-    }
-    # UEFI systems
-    elsif option arch = 00:07 or option arch = 00:09 {
-        filename "ipxe.efi";
-    }
-    # Legacy BIOS
-    else {
-        filename "undionly.kpxe";
-    }
-}
-```
-
-See [DHCP Configuration Guide](docs/en/dhcp.md) for Dnsmasq, MikroTik, Ubiquiti, and more.
-
-## Building from Source
-
-```bash
-# Clone repository
-git clone https://github.com/garybowers/bootimus
-cd bootimus
-
-# Build and run locally
-make build
-make run
-
-# Build container image locally
-make docker-build
-
-# Start services via docker compose
-make docker-up
-
-# Build all platform binaries for GitHub release
-make release
-
-# Build and push multi-arch container to Docker Hub
-make docker-push
-
-# Push amd64 only (faster, skips arm64 QEMU emulation)
-make docker-push PLATFORMS=linux/amd64
-```
-
-Run `make help` for all available targets.
-
-## Security Considerations
-
-- **Read-only TFTP**: TFTP server is read-only (no write operations)
-- **Path sanitisation**: All file paths sanitised to prevent directory traversal
-- **MAC address verification**: ISOs served only to authorised clients
-- **Admin authentication**: JWT token-based auth with bcrypt password hashing, optional LDAP/AD backend, OIDC single sign-on and TOTP two-factor for local accounts
-- **Brute-force protection**: Repeated failed logins lock the account and the client address for an escalating period
-- **Scoped API tokens**: Read-only or admin tokens for automation, hashed at rest and revocable
-- **Admin TLS**: HTTPS on the admin port with your own certificate or a generated self-signed one
-- **Separate admin port**: Admin interface isolated from boot network
-- **Audit logs**: All boot attempts logged with client/image/success tracking, and every admin change recorded with user, action and result
-
-To report a vulnerability, see the [security policy](SECURITY.md).
 
 ## Troubleshooting
 
@@ -570,25 +461,67 @@ ls -la data/bootimus.db
 psql -h localhost -U bootimus -d bootimus
 ```
 
-## Licence
+## Security Considerations
 
-Licensed under the Apache Licence, Version 2.0. See [LICENSE](LICENSE) for details.
+- **Read-only TFTP**: TFTP server is read-only (no write operations)
+- **Path sanitisation**: All file paths sanitised to prevent directory traversal
+- **MAC address verification**: ISOs served only to authorised clients
+- **Admin authentication**: JWT token-based auth with bcrypt password hashing, optional LDAP/AD backend, OIDC single sign-on and TOTP two-factor for local accounts
+- **Brute-force protection**: Repeated failed logins lock the account and the client address for an escalating period
+- **Scoped API tokens**: Read-only or admin tokens for automation, hashed at rest and revocable
+- **Admin TLS**: HTTPS on the admin port with your own certificate or a generated self-signed one
+- **Separate admin port**: Admin interface isolated from boot network
+- **Audit logs**: All boot attempts logged with client/image/success tracking, and every admin change recorded with user, action and result
 
-Copyright 2025-2026 Bootimus Contributors
+## Roadmap
+
+Most of what 1.0 needs is built. What it needs now is testing on more real machines: most automated tests run in virtual machines, and those can't show how a real network card, server board or storage box behaves.
+
+- Test disk imaging, remote consoles, remote power control, iSCSI and BSD booting on real hardware
+- Boot Ubuntu 26.04 with the NFS boot method
+- Later: colour themes for the boot menu, once the iPXE builds allow it
+
+Tested on real hardware so far: Lenovo ThinkPad T14s Gen 4 (AMD), Lenovo ThinkPad X1 Carbon Gen 9 and Star Labs StarBook Mk VI.
+
+If you try it on something else, [tell us how it went](https://github.com/garybowers/bootimus/issues). [Sponsoring](https://github.com/sponsors/garybowers) helps buy test hardware: servers with remote management, different network cards, storage and ARM boards.
+
+## Building from Source
+
+```bash
+# Clone repository
+git clone https://github.com/garybowers/bootimus
+cd bootimus
+
+# Build and run locally
+make build
+make run
+
+# Build container image locally
+make docker-build
+
+# Start services via docker compose
+make docker-up
+
+# Build all platform binaries for GitHub release
+make release
+
+# Build and push multi-arch container to Docker Hub
+make docker-push
+
+# Push amd64 only (faster, skips arm64 QEMU emulation)
+make docker-push PLATFORMS=linux/amd64
+```
+
+Run `make help` for all available targets.
 
 ## Contributing
 
-Contributions welcome! Please open an issue or pull request, and see [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Bug reports, hardware test results and pull requests are all welcome. Have a look at [CONTRIBUTING.md](CONTRIBUTING.md) first. For security problems, see the [security policy](SECURITY.md).
 
-## Support the project
+## AI disclosure
 
-Bootimus is free and open source. If it saves you time, you can support its development through [GitHub Sponsors](https://github.com/sponsors/garybowers). Sponsorship goes to Gary Bowers, who maintains the project.
+I've used Claude CLI to help with some parts of this project - mostly making the web UI pretty, as I'm NOT a frontend developer. I also used it to generate the docs, but I review them manually - no automatically-generated AI code goes into the project without review from myself.
 
-Bug reports, testing on real hardware and pull requests are just as welcome.
+## Licence
 
-## Links
-
-- **GitHub**: https://github.com/garybowers/bootimus
-- **Docker Hub**: https://hub.docker.com/r/garybowers/bootimus
-- **Documentation**: https://github.com/garybowers/bootimus/tree/main/docs
-- **Sponsor**: https://github.com/sponsors/garybowers
+Apache 2.0, see [LICENSE](LICENSE). Copyright 2025-2027 Bootimus Contributors.
