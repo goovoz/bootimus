@@ -18,6 +18,8 @@ import (
 	"strings"
 )
 
+const standardNBDPort = 10809
+
 type MenuBuilder struct {
 	images             []models.Image
 	groups             []*models.ImageGroup
@@ -26,6 +28,7 @@ type MenuBuilder struct {
 	serverAddr         string
 	httpPort           int
 	nfsPort            int
+	nbdReady           bool
 	groupStack         []uint
 	enabledTools       []tools.EnabledTool
 	nextBootImageID    uint
@@ -157,6 +160,7 @@ func (s *Server) generateIPXEMenuWithAccess(images []models.Image, macAddress st
 		serverAddr:         s.config.ServerAddr,
 		httpPort:           s.config.HTTPPort,
 		nfsPort:            s.config.NFSPort,
+		nbdReady:           s.config.NBDEnabled && s.config.NBDPort == standardNBDPort,
 		enabledTools:       enabledTools,
 		nextBootImageID:    nbID,
 		profileManager:     s.config.ProfileManager,
@@ -560,6 +564,9 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 	}
 	if drops := mb.dropsBootParam[img.ID]; drops != nil {
 		bootParams = strings.Join(slices.DeleteFunc(strings.Fields(bootParams), drops), " ")
+	}
+	if hasParam(bootParams, "archiso_nbd_srv") && (!mb.nbdReady || mb.remoteImages[img.ID]) {
+		return "echo This image needs the NBD server of Bootimus on port 10809, and its ISO on this server.\nprompt Press a key to go back ||\n"
 	}
 	if bootParams != "" {
 		bootParams = " " + bootParams

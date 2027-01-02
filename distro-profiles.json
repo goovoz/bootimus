@@ -280,6 +280,38 @@
       ]
     },
     {
+      "id": "omarchy",
+      "display_name": "Omarchy",
+      "family": "arch",
+      "filename_patterns": [
+        "omarchy"
+      ],
+      "kernel_paths": [
+        "/arch/boot/x86_64/vmlinuz-linux-omarchy"
+      ],
+      "initrd_paths": [
+        "/arch/boot/x86_64/initramfs-linux-omarchy.img"
+      ],
+      "squashfs_paths": [
+        "/arch/x86_64/airootfs.sfs"
+      ],
+      "default_boot_params": "initrd=initrd archisobasedir=arch archiso_nbd_srv={{SERVER_ADDR}} archiso_nbd_name={{FILENAME}} copytoram=n ip=dhcp BOOTIF={{MAC}} initramfs_options=size=90% initramfs_async=0",
+      "auto_install_type": "",
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Omarchy)",
+          "base": "https://iso.omarchy.org"
+        }
+      ],
+      "releases": [
+        {
+          "label": "4.6.3 (x86_64)",
+          "path": "/omarchy-4.6.3-x86.iso"
+        }
+      ]
+    },
+    {
       "id": "manjaro",
       "display_name": "Manjaro",
       "family": "arch",

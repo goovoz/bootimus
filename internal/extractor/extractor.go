@@ -189,6 +189,7 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 		{"vmlinuz", "initrd.img", "live/filesystem.squashfs"},
 		{"boot/vmlinuz-linux", "boot/initramfs-linux.img", ""},
 		{"arch/boot/x86_64/vmlinuz-linux", "arch/boot/x86_64/initramfs-linux.img", ""},
+		{"arch/boot/x86_64/vmlinuz-linux-omarchy", "arch/boot/x86_64/initramfs-linux-omarchy.img", ""},
 		{"images/pxeboot/vmlinuz", "images/pxeboot/initrd.img", ""},
 		{"boot/x86_64/loader/linux", "boot/x86_64/loader/initrd", ""},
 	}
@@ -253,19 +254,14 @@ func detectDistroFromFilename(filename string) string {
 	patterns := map[string]string{
 		"ubuntu": "ubuntu", "debian": "debian", "mint": "mint", "popos": "popos",
 		"pop-os": "popos", "elementary": "elementary", "zorin": "zorin",
-		"arch": "arch", "cachyos": "arch", "endeavouros": "arch", "manjaro": "manjaro",
+		"arch": "arch", "omarchy": "omarchy", "cachyos": "arch", "endeavouros": "arch", "manjaro": "manjaro",
 		"fedora": "fedora", "centos": "centos", "rocky": "fedora", "alma": "fedora",
 		"nixos": "nixos", "opensuse": "opensuse", "alpine": "alpine", "gentoo": "gentoo",
 		"void": "void", "slackware": "slackware", "freebsd": "freebsd",
 		"openbsd": "openbsd", "netbsd": "netbsd",
 		"proxmox": "proxmox", "truenas-scale": "truenas-scale", "kali": "kali", "parrot": "parrot",
 	}
-	for pattern, distro := range patterns {
-		if strings.Contains(lower, pattern) {
-			return distro
-		}
-	}
-	return ""
+	return matchDistroPattern(patterns, lower)
 }
 
 func detectISOFormat(isoPath string) (bool, error) {
@@ -461,25 +457,22 @@ func detectDistroName(img *iso9660.Image, isoPath string) string {
 		"slackware":       "slackware",
 		"solus":           "solus",
 		"steamos":         "arch",
+		"omarchy":         "omarchy",
 		"tinycore":        "tinycore",
 		"alpine":          "alpine",
 		"clearlinux":      "clearlinux",
 		"clear-linux":     "clearlinux",
 	}
 
-	for pattern, distro := range distroPatterns {
-		if strings.Contains(filename, pattern) {
-			return distro
-		}
+	if distro := matchDistroPattern(distroPatterns, filename); distro != "" {
+		return distro
 	}
 
 	if fileExists(img, "/.disk/info") {
 		if content := readFileContent(img, "/.disk/info"); content != "" {
 			contentLower := strings.ToLower(content)
-			for pattern, distro := range distroPatterns {
-				if strings.Contains(contentLower, pattern) {
-					return distro
-				}
+			if distro := matchDistroPattern(distroPatterns, contentLower); distro != "" {
+				return distro
 			}
 		}
 	}
