@@ -158,6 +158,12 @@ If you manually copy ISOs to the data directory (including into subdirectories):
 curl -u admin:password -X POST http://localhost:8081/api/scan
 ```
 
+### Images Waiting for Their ISO
+
+After a [configuration import](deployment.md#isos-on-a-new-server), images can exist before their ISO does. The **Images** page lists them above the table with a **Download** button, the path to copy the file to, and **Prepare All**. They stay out of the boot menu until they are ready, and a scan keeps them.
+
+Bootimus remembers the address of each ISO it downloads. Enter or change it under **Download address** in the image properties; user names, passwords and everything after a `?` are removed before it is saved.
+
 ## Unified Kernel Images (UKI)
 
 A unified kernel image (UKI) is a single EFI executable that bundles a Linux kernel, its initrd and its kernel command line. Bootimus boots UKIs directly, with no extraction.
