@@ -33,8 +33,10 @@
 
 ### 通过 API 上传
 
+请先获取 token：[获取 token](authentication.md#获取-token)。
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -52,7 +54,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/upload \
 
 **通过 API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
@@ -65,7 +67,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 
 **监控进度**:
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### 后台任务
@@ -137,9 +139,9 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 
 **通过 API**:
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -156,7 +158,7 @@ curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
 
 **通过 API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### 等待 ISO 的镜像
@@ -313,7 +315,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
 
 **通过 API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -407,7 +409,7 @@ Debian 和 Kali 的 netboot 文件通过 HTTPS 下载,并与发行版发布的 `
 
 **通过 API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -615,7 +617,7 @@ v0.1.62 之前的 Bootimus 版本也为 casper profile 提供过一行 `fetch=`�
 | **Ubuntu Desktop** |  是 |  否 | `/casper/vmlinuz`,整个 ISO 下载到内存 |
 | **Ubuntu Server** |  是 |  是 | `/install/vmlinuz` + netboot |
 | **Pop!_OS** |  是 |  否 | `/casper/vmlinuz` |
-| **TrueNAS SCALE** |  是 |  否 | 25.10.2.1：UEFI QEMU 安装及磁盘启动；下载完整 ISO |
+| **TrueNAS SCALE** |  是 |  否 | 25.10.2.1：UEFI QEMU 安装（手动和无人值守）及磁盘启动；下载完整 ISO |
 | **Proxmox VE** |  是 |  否 | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** |  是 |  N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** |  N/A |  N/A | Sanboot |
@@ -674,6 +676,8 @@ Bootimus 通过 `TrueNAS-SCALE.update` 文件识别 SCALE，并选择专用配�
 /boot/linux26
 /boot/initrd.img
 ```
+
+无人值守安装请参阅[无需编写文件即可安装](auto-install.md#无需编写文件即可安装)。引导菜单会把 ISO 和 initrd 一起发送，安装程序会将其保留在内存中：Virtual Environment 9.3 需要 6 GB 内存的机器。较早的镜像可能需要 8 GB。
 
 ## 故障排查
 
@@ -735,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **解决方案**:
 ```bash
 # Re-extract kernel/initrd
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Or re-scan ISOs
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Live ISO 引导因 "No space left on device" 中止
@@ -764,13 +768,13 @@ curl -u admin:password -X POST http://localhost:8081/api/scan
 **解决方案**:
 ```bash
 # Check image details
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Verify netboot_required and netboot_url fields
 # If netboot_url is empty, the ISO detection may have failed
 
 # Try re-extracting
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```

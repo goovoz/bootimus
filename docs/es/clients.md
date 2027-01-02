@@ -735,13 +735,6 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
-## Siguientes pasos
-
--  Configura la [Gestión de imágenes](images.md) para añadir ISOs
--  Usa la [Consola admin](admin.md) para gestión
--  Configura el [DHCP](dhcp.md) para arranque en red
--  Visualiza los [Logs de arranque](admin.md#logs-de-arranque) para monitorización
-
 ## Estadísticas de arranque de Raspberry Pi nativo / TFTP
 
 Una Pi que arranca directamente desde su firmware nunca pide un menú iPXE ni una imagen de arranque por HTTP, así que esas peticiones no pueden actualizar sus estadísticas. Para contar estos arranques:
@@ -755,3 +748,10 @@ Usa un archivo de kernel, no `config.txt`, `cmdline.txt` ni un archivo de firmwa
 Esto funciona con DHCP externo y relays porque no deduce la MAC a partir de la IP de origen ni del número de serie de la Pi. Solo cambia las estadísticas, no DHCP, las rutas TFTP, los permisos de imágenes ni la protección con contraseña. El cliente sigue siendo **Static** si se registró manualmente; esa etiqueta no indica si ha arrancado.
 
 Una entrada de actividad correcta significa que **el archivo configurado se ha transferido**, no que el sistema operativo haya arrancado. Las transferencias fallidas no cuentan. Las transferencias adicionales en los 30 segundos siguientes a la transferencia contada se descartan, también tras reiniciar el servidor; un reinicio real dentro de esa ventana también se descarta, porque TFTP no tiene identificador de sesión de arranque. Las réplicas llevan sus propias estadísticas de transferencia.
+
+## Siguientes pasos
+
+-  Configura la [Gestión de imágenes](images.md) para añadir ISOs
+-  Usa la [Consola admin](admin.md) para gestión
+-  Configura el [DHCP](dhcp.md) para arranque en red
+-  Visualiza los [Logs de arranque](admin.md#logs-de-arranque) para monitorización

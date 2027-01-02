@@ -32,7 +32,7 @@ Les mots de passe sont stockés sous forme d'empreintes bcrypt et ne sont jamais
 
 Les requêtes d'authentification d'image utilisent un jeton de menu valable cinq minutes, limité à l'adresse MAC du client et à son adresse source. Changer le mot de passe global ou redémarrer le serveur l'invalide. Les adresses MAC ne sont pas des identités d'appareil. Utilise **Lock network-boot menu** pour quitter le menu ou t'authentifier de nouveau après expiration ; l'expiration ne masque pas un menu déjà affiché.
 
-Les vérifications s'appliquent aux images ISO et au menu global de démarrage réseau. Il n'y a pas de mot de passe distinct pour les outils, les cibles SAN, les tâches d'imagerie disque ou les images de nœud Kubernetes ; le mot de passe global couvre l'accès à ces voies de démarrage, sauf pour une tâche d'imagerie disque que tu as déjà prévue pour un client.
+Les vérifications s'appliquent aux images ISO et au menu global de démarrage réseau. Il n'y a pas de mot de passe distinct pour les outils, les cibles SAN, les tâches d'imagerie disque ou les images de nœud Kubernetes ; le mot de passe global couvre l'accès à ces voies de démarrage, sauf pour une tâche d'imagerie disque que tu as déjà prévue pour un client et pour les [machines Kubernetes](kubernetes.md#avec-un-mot-de-passe-du-menu-de-démarrage) que tu as choisies.
 
 ## Tester un mot de passe sans client
 

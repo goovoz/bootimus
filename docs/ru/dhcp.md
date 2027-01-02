@@ -574,7 +574,7 @@ docker logs bootimus | grep TFTP
 curl http://192.168.1.10:8080/menu.ipxe
 
 # Проверить, что ISO есть
-curl -u admin:password http://192.168.1.10:8081/api/images
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.10:8081/api/images
 
 # Убедиться, что у клиента есть доступ к HTTP-порту
 telnet 192.168.1.10 8080

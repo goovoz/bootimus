@@ -532,7 +532,7 @@ GET /api/stats
 | Метод | Эндпоинт | Описание |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | Список профилей с числом клиентов и групп, использующих каждый |
-| `POST` | `/api/deployment-profiles` | Создать: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | Создать: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | Обновить профиль |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | Удалить профиль и убрать его у клиентов и групп |
 | `GET` | `/api/clients/effective?mac=<MAC>` | Действующие настройки клиента и источник каждого значения |

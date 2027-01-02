@@ -1,22 +1,33 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
+	"path"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"bootimus/internal/autoinstall"
 	"bootimus/internal/deployment"
+	"bootimus/internal/isofile"
 	"bootimus/internal/models"
+	"bootimus/internal/pathsafe"
 	"bootimus/internal/unattended"
 )
 
 const (
 	installNoticeMs = 10000
 	runningNoticeMs = 5000
+
+	proxmoxISO = "proxmox.iso"
 )
 
 func (s *Server) installOrders() *unattended.Orders {
@@ -116,6 +127,37 @@ func (s *Server) serveSetupDocument(w http.ResponseWriter, r *http.Request, clie
 	fmt.Fprint(w, content)
 	log.Printf("Unattended installs: served %s for %s to %s (profile: %s)", document, image.Filename, client.MACAddress, profile.Name)
 	return true
+}
+
+func (s *Server) proxmoxInstaller(r *http.Request, filename, mac string, source io.ReaderAt, size int64) (*io.SectionReader, func() error, error) {
+	query := r.URL.Query()
+	if query.Get("installer") == "" || s.config.Storage == nil {
+		return nil, nil, nil
+	}
+	image, err := s.config.Storage.GetImage(filename)
+	if err != nil || image.Distro != autoinstall.DistroProxmox {
+		return nil, nil, nil
+	}
+	iso := io.NewSectionReader(source, 0, size)
+	if query.Get("answer") != "" {
+		address := url.URL{
+			Scheme: "http", Host: net.JoinHostPort(s.config.ServerAddr, strconv.Itoa(s.config.HTTPPort)), Path: "/autoinstall/" + image.Filename,
+			RawQuery: url.Values{"mac": {mac}}.Encode(),
+		}
+		if iso, err = isofile.WithRootFile(source, size, unattended.ProxmoxModeFile, unattended.ProxmoxMode(address.String())); err != nil {
+			return nil, nil, err
+		}
+	}
+	archive, err := isofile.InArchive(iso, iso.Size(), proxmoxISO)
+	if err != nil {
+		return nil, nil, err
+	}
+	folder := strings.TrimSuffix(image.Filename, filepath.Ext(image.Filename))
+	initrd, info, err := pathsafe.OpenImage(s.config.ISODir, path.Join(folder, cmp.Or(image.InitrdOverride, "initrd")))
+	if err != nil {
+		return nil, nil, fmt.Errorf("open its boot files: %w", err)
+	}
+	return isofile.Join(archive, io.NewSectionReader(initrd, 0, info.Size())), initrd.Close, nil
 }
 
 func (s *Server) ensureFirstBootInstall(client *models.Client, eff deployment.Effective) {

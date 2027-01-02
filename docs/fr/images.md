@@ -33,8 +33,10 @@ Guide complet pour gérer les images ISO, extraire les fichiers de boot, et gér
 
 ### Upload via l'API
 
+Récupère d'abord un token : [Obtenir un token](authentication.md#obtenir-un-token).
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -52,7 +54,7 @@ Télécharge les ISOs directement sur le serveur sans upload local :
 
 **Via l'API** :
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
@@ -65,7 +67,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 
 **Suivre la progression** :
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### Tâches en arrière-plan
@@ -137,9 +139,9 @@ Chaque modification est enregistrée immédiatement et apparaît dans l'émulate
 
 **Via l'API** :
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -156,7 +158,7 @@ Si tu copies manuellement des ISOs dans le répertoire data (y compris dans des 
 
 **Via l'API** :
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Images en attente de leur ISO
@@ -313,7 +315,7 @@ Les ISOs live basés sur casper (Ubuntu, Linux Mint et d'autres) font exception 
 
 **Via l'API** :
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -407,7 +409,7 @@ Quand tu extrais un ISO d'installeur Debian ou Ubuntu Server, Bootimus détecte 
 
 **Via l'API** :
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -615,7 +617,7 @@ Les versions de Bootimus antérieures à la v0.1.62 donnaient aussi une ligne `f
 | **Ubuntu Desktop** |  Oui |  Non | `/casper/vmlinuz` ; ISO entier téléchargé en RAM |
 | **Ubuntu Server** |  Oui |  Oui | `/install/vmlinuz` + netboot |
 | **Pop!_OS** |  Oui |  Non | `/casper/vmlinuz` |
-| **TrueNAS SCALE** |  Oui |  Non | 25.10.2.1 : installation et démarrage sur disque dans QEMU UEFI ; ISO complète téléchargée |
+| **TrueNAS SCALE** |  Oui |  Non | 25.10.2.1 : installation (manuelle et sans surveillance) et démarrage sur disque dans QEMU UEFI ; ISO complète téléchargée |
 | **Proxmox VE** |  Oui |  Non | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** |  Oui |  N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** |  N/A |  N/A | Sanboot |
@@ -674,6 +676,8 @@ Extraire à nouveau les images déjà extraites pour remplacer les anciens param
 /boot/linux26
 /boot/initrd.img
 ```
+
+Pour les installations sans surveillance, voir [Installer sans écrire de fichier](auto-install.md#installer-sans-écrire-de-fichier). Le menu de boot envoie l'ISO avec l'initrd, et l'installateur la garde en mémoire : Virtual Environment 9.3 demande une machine avec 6 Go. Les images plus anciennes peuvent demander 8 Go.
 
 ## Dépannage
 
@@ -735,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **Solution** :
 ```bash
 # Re-extract kernel/initrd
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Or re-scan ISOs
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Le boot d'un ISO live s'arrête avec « No space left on device »
@@ -764,13 +768,13 @@ Voir [Mémoire requise pour les ISOs live casper](#mémoire-requise-pour-les-iso
 **Solution** :
 ```bash
 # Check image details
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Verify netboot_required and netboot_url fields
 # If netboot_url is empty, the ISO detection may have failed
 
 # Try re-extracting
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```

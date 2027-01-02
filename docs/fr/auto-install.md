@@ -1,16 +1,16 @@
 # Guide d'installation automatique
 
-Lance des installations sans surveillance sur Windows, Ubuntu, Debian, les distros de la famille Red Hat, openSUSE, Fedora CoreOS, Flatcar et Proxmox VE. Dépose un fichier de config une fois, attache-le à une image, et chaque boot PXE termine l'installation sans une seule frappe au clavier.
+Lance des installations sans surveillance sur Windows, Ubuntu, Debian, les distros de la famille Red Hat, openSUSE, Fedora CoreOS, Flatcar, Proxmox et TrueNAS. Dépose un fichier de config une fois, attache-le à une image, et chaque boot PXE termine l'installation sans une seule frappe au clavier.
 
 ## Table des matières
 
 - [Vue d'ensemble](#vue-densemble)
 - [Installer sans écrire de fichier](#installer-sans-écrire-de-fichier)
 - [Modifier le fichier complet](#modifier-le-fichier-complet)
+- [Choisir un fichier de réponses Windows au démarrage](#choisir-un-fichier-de-réponses-windows-au-démarrage)
 - [Formats supportés](#formats-supportés)
 - [La bibliothèque de fichiers](#la-bibliothèque-de-fichiers)
 - [Attacher des fichiers](#attacher-des-fichiers)
-- [Choisir un fichier de réponses Windows au démarrage](#choisir-un-fichier-de-réponses-windows-au-démarrage)
 - [Ordre de résolution](#ordre-de-résolution)
 - [Placeholders](#placeholders)
 - [Variables](#variables)
@@ -37,7 +37,7 @@ Bootimus sert le fichier rendu en HTTP sur l'endpoint auto-install. Les installe
 
 ## Installer sans écrire de fichier
 
-Tu n'as pas besoin de fichier de réponses pour Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux ou Windows. Décris la machine dans un [profil de déploiement](deployment-profiles.md) et Bootimus écrit le fichier.
+Tu n'as pas besoin de fichier de réponses pour Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux, Windows, Proxmox ou TrueNAS. Décris la machine dans un [profil de déploiement](deployment-profiles.md) et Bootimus écrit le fichier.
 
 1. Ouvre **Clients** → **Deployment Profiles** → **Add Deployment Profile** et choisis **Remplir les réglages ici**.
 2. Ajoute un ou plusieurs comptes, chacun avec un mot de passe, des clés SSH ou les deux. Choisis le disque, la langue, le clavier, le fuseau horaire, des paquets supplémentaires, un [miroir de paquets](package-mirrors.md) et les commandes finales. **Dupliquer** copie un profil, avec ses mots de passe enregistrés, quand il te faut une variante.
@@ -55,7 +55,11 @@ bootimus install cancel 12
 
 **Clé de produit Windows.** Laisse-la vide pour utiliser la clé d'installation fournie avec l'ISO. Elle installe l'édition choisie, mais n'active pas Windows ; fais-le ensuite.
 
-**Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows a besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe et clés de produit Windows, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
+**Mots de passe.** Pour Linux, Bootimus ne garde qu'un hash. Windows et TrueNAS ont besoin du mot de passe lui-même : il est chiffré avec une clé placée dans `data/secrets.key`. Aucun n'est réaffiché. Les sauvegardes ne contiennent pas cette clé : après une restauration sur un autre serveur, saisis de nouveau les mots de passe Windows et TrueNAS et les clés de produit, ou copie le fichier toi-même. Les machines récupèrent leurs réglages en HTTP non chiffré, et seulement tant que leur installation est ouverte : utilise un réseau de démarrage de confiance et préfère les clés SSH. Un administrateur avec une clé SSH et sans mot de passe peut utiliser `sudo` sans mot de passe.
+
+**Proxmox** (Virtual Environment, Backup Server et Mail Gateway). Le mot de passe du premier administrateur est aussi celui de `root`. Les administrateurs se connectent à l'interface web de Virtual Environment et de Backup Server avec le realm **Linux PAM** ; dans Mail Gateway, connecte-toi en tant que `root`. L'installateur de Proxmox ne peut pas s'arrêter s'il y a plusieurs disques : choisis le premier disque, qui ignore les clés USB, ou indiques-en un. Le système est installé en ext4 et garde l'adresse reçue par DHCP comme adresse fixe. Il prévient Bootimus au premier démarrage sur son propre disque et doit donc encore pouvoir le joindre à ce moment-là. Pour ZFS ou une autre configuration réseau, écris [ton propre fichier de réponse](#proxmox-ve-fichier-de-réponse). Virtual Environment 9.3 a été testé de bout en bout sur une machine avec 6 Go de mémoire ; Backup Server et Mail Gateway utilisent le même installateur, mais n'ont pas été testés.
+
+**TrueNAS.** Il y a un seul compte, `truenas_admin`, avec un mot de passe d'au moins 6 caractères. Choisis le disque du système ; tout le reste, comme le fuseau horaire, les utilisateurs, les pools et les partages, se règle ensuite dans TrueNAS. L'installation s'arrête, sans rien effacer, si un autre disque contient déjà un système TrueNAS. L'ISO entière reste en mémoire : prévois 8 Go. Testé avec TrueNAS 25.10.2.1.
 
 **Avant de commencer.** Extrais les fichiers de boot de l'image. Debian a aussi besoin de ses **fichiers netboot**, et Windows a besoin de [SMB et Patch SMB](#notes-windows). Si une image Windows contient plusieurs éditions, indiques-en une dans le profil. Arch Linux ne peut pas être installé ainsi sur LVM. Ubuntu charge toute son ISO en mémoire : la machine a donc besoin de plus de mémoire que la taille de l'ISO (voir [Images](images.md)). Lance les installations depuis le serveur principal ; une [réplique](multi-site.md) ne les exécute pas.
 
@@ -67,7 +71,7 @@ bootimus install cancel 12
 2. Ouvre **Brut** pour voir le résultat et ajouter ce que le formulaire ne couvre pas.
 3. Enregistre. Attache le fichier à une image, un groupe, un client ou un profil, comme expliqué dans [Attacher des fichiers](#attacher-des-fichiers).
 
-Tes modifications restent quand tu changes les réglages plus tard. Si toi et les réglages avez modifié les mêmes lignes, Bootimus montre les deux et demande lesquelles garder. Les fichiers que tu téléverses ou écris toi-même s'ouvrent uniquement dans **Brut**. Dans un profil de déploiement, **Modifier le fichier complet** transforme ses réglages en fichier et utilise ce fichier à la place.
+Tes modifications restent quand tu changes les réglages plus tard. Si toi et les réglages avez modifié les mêmes lignes, Bootimus montre les deux et demande lesquelles garder. Les fichiers que tu téléverses ou écris toi-même s'ouvrent uniquement dans **Brut**. Dans un profil de déploiement, **Modifier le fichier complet** transforme ses réglages en fichier et utilise ce fichier à la place. Proxmox et TrueNAS ne figurent pas dans cette liste. Installe-les avec les réglages d'un profil de déploiement ou, pour Proxmox, écris [ton propre fichier](#proxmox-ve-fichier-de-réponse).
 
 ```bash
 bootimus install file web-servers --save web.cfg
@@ -122,7 +126,7 @@ Le type est dérivé de l'extension du fichier et du répertoire de distro dans 
 | `autoyast` | `autoyast=<url>` | `application/xml` |
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) ou `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
-| `proxmox` | aucun (l'installeur récupère lui-même le fichier de réponse, voir [Proxmox VE](#proxmox-ve-fichier-de-réponse)) | `application/toml` |
+| `proxmox` | `proxmox-start-auto-installer` (Bootimus place l'adresse du fichier de réponse dans l'ISO, voir [Proxmox VE](#proxmox-ve-fichier-de-réponse)) | `application/toml` |
 | `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | aucun | `text/plain` |
 
@@ -211,7 +215,7 @@ Ces tokens sont substitués par client au moment du service :
 
 | Token | Remplacé par |
 |-------|---------------|
-| `{{MAC}}` | Adresse MAC du client (minuscules, séparée par des deux-points) ; pour Proxmox VE, la MAC de la première interface de la requête de l'installeur qui correspond à un client connu, sinon la première interface listée |
+| `{{MAC}}` | Adresse MAC du client (minuscules, séparée par des deux-points) |
 | `{{CLIENT_NAME}}` | Nom convivial depuis la table Clients |
 | `{{HOSTNAME}}` | Identique à `{{CLIENT_NAME}}` (alias pour plus de clarté dans les configs) |
 | `{{INSTALL_HOSTNAME}}` | Nom du client adapté pour servir de hostname, ou `host-` et la fin de l'adresse MAC s'il n'y en a pas |
@@ -453,21 +457,11 @@ Ceci boote le système live avec ta config appliquée. Pour installer sur disque
 
 ### Proxmox VE (fichier de réponse)
 
-Proxmox VE s'installe depuis un `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). L'installeur d'origine ne lit pas d'URL de fichier de réponse sur la ligne de commande kernel, l'ISO doit donc être préparé une fois avec `proxmox-auto-install-assistant` pour récupérer la réponse depuis Bootimus en HTTP :
+Proxmox Virtual Environment, Backup Server et Mail Gateway s'installent depuis un `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). Utilise l'ISO telle que tu l'as téléchargée. Quand une machine a un fichier de réponse, Bootimus ajoute l'adresse de ce fichier à l'ISO pendant l'envoi et lance l'installateur automatique. L'ISO sur le serveur ne change pas. Une ISO que tu as préparée toi-même avec `proxmox-auto-install-assistant` fonctionne aussi.
 
-1. Sur n'importe quel hôte Debian ou Proxmox, installe `proxmox-auto-install-assistant` et remasterise l'ISO, en pointant l'URL de récupération vers l'endpoint auto-install de Bootimus pour le nom de fichier que tu es sur le point d'uploader :
+1. Ajoute l'ISO dans **Images** et extrais ses fichiers de démarrage.
 
-   ```bash
-   proxmox-auto-install-assistant prepare-iso proxmox-ve_9.1-1.iso \
-     --fetch-from http \
-     --url "http://<server>:8080/autoinstall/proxmox-ve_9.1-1-auto-from-http.iso"
-   ```
-
-   L'assistant écrit `proxmox-ve_9.1-1-auto-from-http.iso` à côté de la source. L'URL doit contenir le nom de fichier de l'ISO que tu uploades, fais donc correspondre les deux.
-
-2. Uploade l'ISO remasterisé via **Images**. Le profil `proxmox` extrait `/boot/linux26` et `/boot/initrd.img`, et le menu de boot charge l'ISO lui-même comme second initrd (`proxmox.iso`), ce qui est la façon dont le flux iPXE officiel fournit le média d'installation.
-
-3. Crée `data/autoinstall/proxmox/answer.toml` et attache-le à l'image, à un client ou à un groupe :
+2. Crée `data/autoinstall/proxmox/answer.toml` et attache-le à l'image, à un client ou à un groupe :
 
    ```toml
    [global]
@@ -491,9 +485,7 @@ Proxmox VE s'installe depuis un `answer.toml` ([Automated Installation](https://
    url = "{{CALLBACK_URL}}"
    ```
 
-Au boot, l'installeur fait un `POST` d'une description JSON de la machine (produit, release de l'ISO, données DMI et `network_interfaces` avec chaque `link` et `mac`) vers l'URL. Bootimus lit les MAC des interfaces, résout le client par la première qui correspond à un client connu (en se rabattant sinon sur le défaut de l'image), rend le `.toml` attaché et le renvoie en `application/toml`. `{{MAC}}` est la MAC qui a correspondu. La section `[post-installation-webhook]` fait appeler `{{CALLBACK_URL}}` par l'installeur une fois l'installation terminée, de sorte que l'enregistrement d'installation du client passe à `completed`.
-
-Rien n'est ajouté à la ligne de commande kernel pour ce type. Un paramètre kernel `proxmox-answer=<url>` a été demandé en amont ([bug Proxmox 8219](https://bugzilla.proxmox.com/show_bug.cgi?id=8219)) mais n'a pas été livré ; quand ce sera le cas, l'étape de remasterisation deviendra inutile.
+Au démarrage, l'installateur envoie par `POST` une description JSON de la machine à cette adresse. L'adresse contient la MAC avec laquelle la machine a démarré : Bootimus trouve le bon fichier, remplit les placeholders et le renvoie en `application/toml`. Une ISO que tu as préparée toi-même n'a pas forcément de MAC dans son URL. Bootimus utilise alors la première interface réseau de la description qui correspond à un client connu ou, à défaut, le fichier de l'image. La section `[post-installation-webhook]` fait appeler `{{CALLBACK_URL}}` par l'installateur une fois l'installation terminée, et l'enregistrement du client passe à `completed`.
 
 ## Non supporté
 
@@ -675,10 +667,10 @@ L'endpoint auto-install que les clients tapent au boot :
 GET  /autoinstall/<image-filename>?mac=<mac>             # preseed, kickstart, autoyast, agama, ignition
 GET  /autoinstall/<image-filename>/mac/<mac>/user-data   # Ubuntu autoinstall
 GET  /autoinstall/<image-filename>/mac/<mac>/meta-data   # Ubuntu autoinstall
-POST /autoinstall/<image-filename>                       # Proxmox VE (JSON system information in the body)
+POST /autoinstall/<image-filename>?mac=<mac>             # Proxmox VE (JSON system information in the body)
 ```
 
-Le menu de boot construit ces URLs avec l'adresse MAC du client pour que les overrides par client se résolvent correctement ; pour Ubuntu, cloud-init ajoute lui-même `user-data` et `meta-data`. L'installeur Proxmox ne connaît pas la MAC avec laquelle Bootimus l'a booté, il fait donc un `POST` de ses interfaces réseau et Bootimus les compare à la table Clients. Les requêtes `GET` sans adresse MAC, ou sous une autre forme comme `/autoinstall/<image-filename>/user-data`, renvoient une 404.
+Le menu de boot construit ces URLs avec l'adresse MAC du client pour que les overrides par client se résolvent correctement ; pour Ubuntu, cloud-init ajoute lui-même `user-data` et `meta-data`. L'installateur Proxmox envoie aussi ses interfaces réseau par `POST`, et Bootimus les compare à la table Clients quand l'URL ne contient pas de MAC. Les requêtes `GET` sans adresse MAC, ou sous une autre forme comme `/autoinstall/<image-filename>/user-data`, renvoient une 404.
 
 ## Dépannage
 
@@ -706,7 +698,7 @@ Le champ `source:` te dit exactement quel slot a gagné.
 
 ### L'installeur Proxmox dit qu'il ne peut pas récupérer le fichier de réponse
 
-L'ISO remasterisé récupère depuis l'URL exacte gravée par `prepare-iso`. Vérifie que le nom de fichier dans cette URL correspond à l'ISO tel qu'uploadé (renommer l'ISO après remasterisation casse tout), que le client peut atteindre le port 8080, et qu'un fichier `.toml` est attaché à un niveau quelconque de la chaîne de résolution. Le log serveur montre le `POST` et la source résolue ; un `400` signifie que le corps ne contenait pas de `network_interfaces`, ce qui pointe vers un installeur très ancien.
+Vérifie que le client peut joindre le port HTTP (8080 par défaut) et qu'un fichier `.toml` est attaché à un niveau de la chaîne de résolution ou qu'une installation est ouverte pour la machine. Le log du serveur montre la requête et la source utilisée. Si tu as préparé l'ISO toi-même, le nom de fichier de son URL doit correspondre à l'ISO envoyée. Un `400` signifie que l'URL ne contenait pas de MAC et que la requête n'indiquait pas de `network_interfaces`.
 
 ### Windows Setup tourne en interactif
 

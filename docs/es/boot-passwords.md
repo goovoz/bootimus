@@ -32,7 +32,7 @@ Las contraseñas se guardan como hashes bcrypt y las APIs de lectura ordinarias 
 
 Las peticiones de autenticación de imagen usan un token de menú de cinco minutos, limitado a la MAC del cliente y a la dirección de origen. Cambiar la contraseña global o reiniciar el servidor lo invalida. Las direcciones MAC no identifican de forma fiable a un dispositivo. Usa **Lock network-boot menu** para salir del menú o para volver a autenticarte cuando haya caducado; la caducidad no oculta un menú que ya está en pantalla.
 
-Las comprobaciones se aplican a las imágenes ISO y al menú global de arranque por red. No hay contraseñas propias para herramientas, targets SAN, trabajos de imágenes de disco ni imágenes de nodo de Kubernetes; la contraseña global cubre la entrada a esas vías de arranque, salvo en el caso de un trabajo de imagen de disco que ya hayas configurado para un cliente.
+Las comprobaciones se aplican a las imágenes ISO y al menú global de arranque por red. No hay contraseñas propias para herramientas, targets SAN, trabajos de imágenes de disco ni imágenes de nodo de Kubernetes; la contraseña global cubre la entrada a esas vías de arranque, salvo en el caso de un trabajo de imagen de disco que ya hayas configurado para un cliente y de los [equipos de Kubernetes](kubernetes.md#con-contraseña-en-el-menú-de-arranque) que hayas elegido.
 
 ## Probar una contraseña sin un cliente
 

@@ -33,8 +33,10 @@
 
 ### Загрузка через API
 
+Сначала получите токен: [Получить токен](authentication.md#получить-токен).
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -52,7 +54,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/upload \
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
@@ -65,7 +67,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
 
 **Отслеживание прогресса**:
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### Фоновые задания
@@ -137,9 +139,9 @@ ISO, размещённые в поддиректориях, автоматич�
 
 **Через API**:
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -156,7 +158,7 @@ curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Образы, ожидающие свой ISO
@@ -313,7 +315,7 @@ Live-ISO на casper (Ubuntu, Linux Mint и другие) — исключени
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -407,7 +409,7 @@ Bootimus автоматически определяет дистрибутив 
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -615,7 +617,7 @@ initrd=initrd boot=live priority=critical fetch={{SQUASHFS}}
 | **Ubuntu Desktop** | Да | Нет | `/casper/vmlinuz`; весь ISO скачивается в ОЗУ |
 | **Ubuntu Server** | Да | Да | `/install/vmlinuz` + netboot |
 | **Pop!_OS** | Да | Нет | `/casper/vmlinuz` |
-| **TrueNAS SCALE** | Да | Нет | 25.10.2.1: установка и загрузка с диска в QEMU UEFI; загрузка всего ISO |
+| **TrueNAS SCALE** | Да | Нет | 25.10.2.1: установка (вручную и автоматическая) и загрузка с диска в QEMU UEFI; загрузка всего ISO |
 | **Proxmox VE** | Да | Нет | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** | Да | N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** | N/A | N/A | Sanboot |
@@ -674,6 +676,8 @@ Bootimus распознаёт SCALE по файлу `TrueNAS-SCALE.update` и в
 /boot/linux26
 /boot/initrd.img
 ```
+
+Об автоматической установке см. [Установка без своего файла](auto-install.md#установка-без-своего-файла). Загрузочное меню отправляет ISO вместе с initrd, и установщик держит его в памяти: Virtual Environment 9.3 нужна машина с 6 ГБ. Более старым образам может понадобиться 8 ГБ.
 
 ## Диагностика
 
@@ -735,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **Решение**:
 ```bash
 # Перезапустить извлечение kernel/initrd
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Или пересканировать ISO
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Загрузка live-ISO обрывается с «No space left on device»
@@ -764,13 +768,13 @@ curl -u admin:password -X POST http://localhost:8081/api/scan
 **Решение**:
 ```bash
 # Проверить детали образа
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Проверьте поля netboot_required и netboot_url
 # Если netboot_url пустой, определение ISO могло провалиться
 
 # Попробуйте переизвлечь
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```

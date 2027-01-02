@@ -532,7 +532,7 @@ Node-Images, Cluster und Omni-Rechner: Die Endpunkte stehen im [Kubernetes-Leitf
 | Methode | Endpunkt | Beschreibung |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | Profile auflisten, mit der Anzahl der Clients und Gruppen, die sie jeweils verwenden |
-| `POST` | `/api/deployment-profiles` | Anlegen: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | Anlegen: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | Profil aktualisieren |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | Profil löschen und von Clients und Gruppen entfernen |
 | `GET` | `/api/clients/effective?mac=<MAC>` | Die für einen Client wirksamen Einstellungen und die Quelle jedes Werts |

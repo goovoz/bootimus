@@ -532,7 +532,7 @@ GET /api/stats
 | 方法 | 端点 | 说明 |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | 列出配置以及使用每个配置的客户端和组的数量 |
-| `POST` | `/api/deployment-profiles` | 创建:`{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | 创建:`{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | 更新配置 |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | 删除配置并将其从客户端和组中清除 |
 | `GET` | `/api/clients/effective?mac=<MAC>` | 客户端实际生效的设置以及每个值的来源 |

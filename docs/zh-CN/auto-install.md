@@ -1,16 +1,16 @@
 # 无人值守安装指南
 
-跨 Windows、Ubuntu、Debian、Red Hat 系列发行版、openSUSE、Fedora CoreOS、Flatcar 和 Proxmox VE 运行无人值守安装。配置文件丢进去一次,挂到镜像上,之后每次 PXE 引导都能在不按一次键的情况下完成安装。
+跨 Windows、Ubuntu、Debian、Red Hat 系列发行版、openSUSE、Fedora CoreOS、Flatcar、Proxmox 和 TrueNAS 运行无人值守安装。配置文件丢进去一次,挂到镜像上,之后每次 PXE 引导都能在不按一次键的情况下完成安装。
 
 ## 目录
 
 - [概述](#概述)
 - [无需编写文件即可安装](#无需编写文件即可安装)
 - [编辑完整文件](#编辑完整文件)
+- [引导时选择 Windows 应答文件](#引导时选择-windows-应答文件)
 - [支持的格式](#支持的格式)
 - [文件库](#文件库)
 - [挂载文件](#挂载文件)
-- [引导时选择 Windows 应答文件](#引导时选择-windows-应答文件)
 - [解析顺序](#解析顺序)
 - [占位符](#占位符)
 - [变量](#变量)
@@ -37,7 +37,7 @@ Bootimus 通过 HTTP 在无人值守安装端点上提供渲染后的文件。Li
 
 ## 无需编写文件即可安装
 
-安装 Ubuntu、Debian、Fedora、Rocky、AlmaLinux、CentOS Stream、Arch Linux 或 Windows 时,无需应答文件。在[部署配置](../en/deployment-profiles.md)中描述机器,Bootimus 会生成该文件。
+安装 Ubuntu、Debian、Fedora、Rocky、AlmaLinux、CentOS Stream、Arch Linux、Windows、Proxmox 或 TrueNAS 时,无需应答文件。在[部署配置](../en/deployment-profiles.md)中描述机器,Bootimus 会生成该文件。
 
 1. 打开 **Clients** → **Deployment Profiles** → **Add Deployment Profile**,选择**在此填写设置**。
 2. 添加一个或多个账户,每个账户可使用密码、SSH 密钥或两者。选择磁盘、语言、键盘、时区、额外软件包、[软件包镜像](package-mirrors.md)以及收尾命令。需要变体时,**复制**会连同已保存的密码一起复制配置。
@@ -55,7 +55,11 @@ bootimus install cancel 12
 
 **Windows 产品密钥。** 留空则使用 ISO 自带的安装密钥。它会安装你选择的版本,但不会激活 Windows;请在安装后自行激活。
 
-**密码。** 对于 Linux,Bootimus 只保存哈希。Windows 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 密码和产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
+**密码。** 对于 Linux,Bootimus 只保存哈希。Windows 和 TrueNAS 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 和 TrueNAS 的密码以及产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
+
+**Proxmox**(Virtual Environment、Backup Server 和 Mail Gateway)。第一个管理员的密码同时也是 `root` 的密码。管理员使用 realm **Linux PAM** 登录 Virtual Environment 和 Backup Server 的网页界面;在 Mail Gateway 中请以 `root` 登录。机器有多块磁盘时,Proxmox 安装程序无法停下,因此请选择第一块磁盘(会跳过 USB 设备)或指定一块磁盘。系统安装在 ext4 上,并把从 DHCP 获得的地址保留为固定地址。它在首次从自己的磁盘启动时回报,因此届时必须仍能访问 Bootimus。如需 ZFS 或其他网络设置,请编写[自己的应答文件](#proxmox-ve-应答文件)。Virtual Environment 9.3 已在 6 GB 内存的机器上完整测试;Backup Server 和 Mail Gateway 使用相同的安装程序,但尚未测试。
+
+**TrueNAS。** 只有一个账户 `truenas_admin`,密码至少 6 个字符。请选择系统磁盘;时区、用户、存储池和共享等其他设置请之后在 TrueNAS 中完成。如果另一块磁盘上已有 TrueNAS 系统,安装会停止,不会擦除任何内容。整个 ISO 都保存在内存中,因此机器需要 8 GB 内存。已用 TrueNAS 25.10.2.1 测试。
 
 **开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。Ubuntu 会把整个 ISO 载入内存,因此机器的内存必须大于 ISO 的大小(参见[镜像](images.md))。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
 
@@ -67,7 +71,7 @@ bootimus install cancel 12
 2. 打开 **原始文件** 查看结果,并添加表单未涵盖的内容。
 3. 保存。将文件挂载到镜像、组、客户端或配置,参见[挂载文件](#挂载文件)。
 
-以后更改设置时,你的修改会保留。如果你和设置更改了相同的行,Bootimus 会同时显示两者并询问保留哪一个。你上传或自己编写的文件只能在 **原始文件** 中打开。在部署配置中,**编辑完整文件** 会把其设置转换为文件,并改用该文件。
+以后更改设置时,你的修改会保留。如果你和设置更改了相同的行,Bootimus 会同时显示两者并询问保留哪一个。你上传或自己编写的文件只能在 **原始文件** 中打开。在部署配置中,**编辑完整文件** 会把其设置转换为文件,并改用该文件。Proxmox 和 TrueNAS 不在此列表中。请使用部署配置中的设置安装它们;对于 Proxmox,也可以编写[自己的文件](#proxmox-ve-应答文件)。
 
 ```bash
 bootimus install file web-servers --save web.cfg
@@ -122,7 +126,7 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 | `autoyast` | `autoyast=<url>` | `application/xml` |
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal`(Fedora CoreOS)或 `flatcar.first_boot=1 ignition.config.url=<url>`(Flatcar) | `application/json` |
-| `proxmox` | 无(安装程序自行获取应答文件,见 [Proxmox VE](#proxmox-ve-应答文件)) | `application/toml` |
+| `proxmox` | `proxmox-start-auto-installer`(Bootimus 会把应答文件的地址写入 ISO,见 [Proxmox VE](#proxmox-ve-应答文件)) | `application/toml` |
 | `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | 无 | `text/plain` |
 
@@ -211,7 +215,7 @@ Served auto-install script for ubuntu-24.04-live-server-amd64.iso \
 
 | 占位符 | 替换为 |
 |-------|---------------|
-| `{{MAC}}` | 客户端 MAC 地址(小写,冒号分隔);对 Proxmox VE 而言,是安装程序请求中第一个匹配到已知客户端的接口 MAC,若无匹配则为列出的第一个接口 |
+| `{{MAC}}` | 客户端 MAC 地址(小写,冒号分隔) |
 | `{{CLIENT_NAME}}` | Clients 表中的友好名称 |
 | `{{HOSTNAME}}` | 同 `{{CLIENT_NAME}}`(在配置中更清晰的别名) |
 | `{{INSTALL_HOSTNAME}}` | 转换为有效主机名的客户端名称;没有名称时为 `host-` 加 MAC 地址末尾 |
@@ -453,21 +457,11 @@ Agama 只认 `inst.auto`;如果你的 Leap 16 或 Tumbleweed 介质引导的是 
 
 ### Proxmox VE (应答文件)
 
-Proxmox VE 从 `answer.toml` 安装([自动化安装](https://pve.proxmox.com/wiki/Automated_Installation))。原版安装程序不会从内核命令行读取应答文件的 URL,因此必须先用 `proxmox-auto-install-assistant` 对 ISO 做一次准备,让它通过 HTTP 从 Bootimus 获取应答文件:
+Proxmox Virtual Environment、Backup Server 和 Mail Gateway 通过 `answer.toml` 安装([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation))。直接使用下载的原始 ISO 即可。当机器有应答文件时,Bootimus 会在发送 ISO 的同时加入该文件的地址,并启动自动安装程序。服务器上的 ISO 不会改变。你自己用 `proxmox-auto-install-assistant` 制作的 ISO 也可以使用。
 
-1. 在任意 Debian 或 Proxmox 主机上安装 `proxmox-auto-install-assistant` 并重新制作 ISO,把获取 URL 指向 Bootimus 无人值守安装端点上你即将上传的文件名:
+1. 在 **Images** 中添加 ISO,并提取其引导文件。
 
-   ```bash
-   proxmox-auto-install-assistant prepare-iso proxmox-ve_9.1-1.iso \
-     --fetch-from http \
-     --url "http://<server>:8080/autoinstall/proxmox-ve_9.1-1-auto-from-http.iso"
-   ```
-
-   该助手会在源文件旁边写出 `proxmox-ve_9.1-1-auto-from-http.iso`。URL 中必须包含你上传的 ISO 的文件名,所以两者要保持一致。
-
-2. 通过 **Images** 上传重新制作的 ISO。`proxmox` profile 会提取 `/boot/linux26` 和 `/boot/initrd.img`,引导菜单则把 ISO 本身作为第二个 initrd(`proxmox.iso`)加载,这正是官方 iPXE 流程提供安装介质的方式。
-
-3. 创建 `data/autoinstall/proxmox/answer.toml` 并把它挂载到镜像、客户端或组:
+2. 创建 `data/autoinstall/proxmox/answer.toml` 并把它挂载到镜像、客户端或组:
 
    ```toml
    [global]
@@ -491,9 +485,7 @@ Proxmox VE 从 `answer.toml` 安装([自动化安装](https://pve.proxmox.com/wi
    url = "{{CALLBACK_URL}}"
    ```
 
-引导时,安装程序会把一份描述该机器的 JSON(产品、ISO 版本、DMI 数据,以及带有各接口 `link` 和 `mac` 的 `network_interfaces`)以 `POST` 发送到该 URL。Bootimus 读取其中的接口 MAC,按第一个匹配到已知客户端的 MAC 解析客户端(否则回退到镜像默认值),渲染挂载的 `.toml` 并以 `application/toml` 返回。`{{MAC}}` 即匹配到的那个 MAC。`[post-installation-webhook]` 段让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,从而把该客户端的安装记录转为 `completed`。
-
-此类型不会向内核命令行添加任何内容。上游已有人请求增加 `proxmox-answer=<url>` 内核参数([Proxmox bug 8219](https://bugzilla.proxmox.com/show_bug.cgi?id=8219)),但尚未发布;一旦发布,重新制作 ISO 的步骤就不再需要了。
+引导时,安装程序会把机器的 JSON 描述以 `POST` 发送到该地址。地址中包含机器引导时使用的 MAC 地址,因此 Bootimus 能找到正确的文件,填入占位符,并以 `application/toml` 返回。你自己制作的 ISO,其 URL 中可能没有 MAC 地址。此时 Bootimus 使用描述中第一个与已知客户端匹配的网络接口;如果都不匹配,则使用镜像自身的文件。`[post-installation-webhook]` 部分会让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,使该客户端的安装记录变为 `completed`。
 
 ## 不支持的发行版
 
@@ -675,10 +667,10 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/clients?
 GET  /autoinstall/<image-filename>?mac=<mac>             # preseed, kickstart, autoyast, agama, ignition
 GET  /autoinstall/<image-filename>/mac/<mac>/user-data   # Ubuntu autoinstall
 GET  /autoinstall/<image-filename>/mac/<mac>/meta-data   # Ubuntu autoinstall
-POST /autoinstall/<image-filename>                       # Proxmox VE (JSON system information in the body)
+POST /autoinstall/<image-filename>?mac=<mac>             # Proxmox VE (JSON system information in the body)
 ```
 
-引导菜单会用客户端的 MAC 地址构造这些 URL,以便按客户端覆盖能正确解析;对于 Ubuntu,cloud-init 会自行追加 `user-data` 和 `meta-data`。Proxmox 安装程序并不知道 Bootimus 用哪个 MAC 引导了它,所以它会以 `POST` 发送自己的网络接口,由 Bootimus 与 Clients 表进行匹配。不带 MAC 地址或其他形式的 `GET` 请求(例如 `/autoinstall/<image-filename>/user-data`)会返回 404。
+引导菜单会用客户端的 MAC 地址构造这些 URL,以便按客户端覆盖能正确解析;对于 Ubuntu,cloud-init 会自行追加 `user-data` 和 `meta-data`。Proxmox 安装程序还会以 `POST` 发送自己的网络接口;当 URL 中没有 MAC 地址时,Bootimus 会把它们与 Clients 表进行匹配。不带 MAC 地址或其他形式的 `GET` 请求(例如 `/autoinstall/<image-filename>/user-data`)会返回 404。
 
 ## 故障排查
 
@@ -706,7 +698,7 @@ Served auto-install script for ... (source: client:..., type: ..., size: ...)
 
 ### Proxmox 安装程序提示无法获取应答文件
 
-重新制作的 ISO 会从 `prepare-iso` 烧录进去的精确 URL 获取文件。请检查该 URL 中的文件名与上传的 ISO 一致(重新制作后再重命名 ISO 会导致失效)、客户端能访问 8080 端口,以及解析链的某个层级挂载了 `.toml` 文件。服务器日志会显示该 `POST` 和解析到的来源;`400` 表示请求体中没有 `network_interfaces`,这说明安装程序版本非常老。
+请检查客户端能否访问 HTTP 端口(默认 8080),以及解析链的某个层级是否挂载了 `.toml` 文件,或者该机器是否有未结束的安装。服务器日志会显示该请求和使用的来源。如果 ISO 是你自己制作的,其 URL 中的文件名必须与上传的 ISO 一致。`400` 表示 URL 中没有 MAC 地址,并且请求中没有 `network_interfaces`。
 
 ### Windows Setup 交互式运行
 

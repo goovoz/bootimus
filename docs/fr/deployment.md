@@ -710,7 +710,7 @@ du -sh /opt/bootimus/data/*
 rm /opt/bootimus/data/isos/old-image.iso
 
 # Scan for new ISOs to update database
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ## Multi-site

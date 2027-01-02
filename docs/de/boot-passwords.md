@@ -32,7 +32,7 @@ Passwörter werden als bcrypt-Hashes gespeichert und weder von gewöhnlichen Les
 
 Anfragen zur Image-Authentifizierung verwenden ein fünf Minuten gültiges Menü-Token, das an MAC-Adresse und Quelladresse des Clients gebunden ist. Es wird ungültig, wenn du das globale Passwort änderst oder den Server neu startest. MAC-Adressen sind keine Geräteidentitäten. Mit **Lock network-boot menu** verlässt du das Menü oder authentifizierst dich nach Ablauf erneut; der Ablauf blendet ein bereits angezeigtes Menü nicht aus.
 
-Die Prüfungen gelten für ISO-Images und das globale Netzwerk-Boot-Menü. Für Tools, SAN-Ziele, Disk-Imaging-Jobs und Kubernetes-Node-Images gibt es keine eigenen Passwörter; das globale Passwort deckt den Zugang zu diesen Boot-Wegen ab, außer bei einem Disk-Imaging-Job, den du bereits für einen Client eingerichtet hast.
+Die Prüfungen gelten für ISO-Images und das globale Netzwerk-Boot-Menü. Für Tools, SAN-Ziele, Disk-Imaging-Jobs und Kubernetes-Node-Images gibt es keine eigenen Passwörter; das globale Passwort deckt den Zugang zu diesen Boot-Wegen ab, außer bei einem Disk-Imaging-Job, den du bereits für einen Client eingerichtet hast, und bei ausgewählten [Kubernetes-Rechnern](kubernetes.md#mit-einem-passwort-für-das-boot-menü).
 
 ## Ein Passwort ohne Client testen
 

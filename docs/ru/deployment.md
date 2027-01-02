@@ -710,7 +710,7 @@ du -sh /opt/bootimus/data/*
 rm /opt/bootimus/data/isos/old-image.iso
 
 # Сканировать ISO заново для обновления базы
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ## Несколько площадок

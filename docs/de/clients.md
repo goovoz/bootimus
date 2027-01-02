@@ -739,13 +739,6 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
-## Nächste Schritte
-
--  [Image-Verwaltung](images.md) konfigurieren, um ISOs hinzuzufügen
--  Die [Admin-Konsole](admin.md) zur Verwaltung nutzen
--  [DHCP-Konfiguration](dhcp.md) für Netzwerk-Boot einrichten
--  [Boot-Logs](admin.md#boot-logs) zum Monitoring ansehen
-
 ## Boot-Statistiken beim nativen TFTP-Boot des Raspberry Pi
 
 Ein Pi, der direkt aus seiner Firmware bootet, fordert nie ein iPXE-Menü oder ein HTTP-Boot-Image an, diese Anfragen können seine Statistik also nicht aktualisieren. So zählst du solche Boots:
@@ -772,3 +765,10 @@ dass das Betriebssystem gestartet ist. Fehlgeschlagene Übertragungen zählen ni
 innerhalb von 30 Sekunden nach der gezählten werden unterdrückt, auch über Server-Neustarts
 hinweg; ein echter Neustart in diesem Zeitfenster wird ebenfalls unterdrückt, weil TFTP
 keine Kennung für eine Boot-Sitzung hat. Repliken führen ihre eigene Übertragungsstatistik.
+
+## Nächste Schritte
+
+-  [Image-Verwaltung](images.md) konfigurieren, um ISOs hinzuzufügen
+-  Die [Admin-Konsole](admin.md) zur Verwaltung nutzen
+-  [DHCP-Konfiguration](dhcp.md) für Netzwerk-Boot einrichten
+-  [Boot-Logs](admin.md#boot-logs) zum Monitoring ansehen

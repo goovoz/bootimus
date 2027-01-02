@@ -127,7 +127,7 @@
     },
     {
       "id": "proxmox",
-      "display_name": "Proxmox VE",
+      "display_name": "Proxmox",
       "family": "debian",
       "filename_patterns": ["proxmox-ve", "proxmox"],
       "kernel_paths": ["/boot/linux26"],
@@ -135,7 +135,30 @@
       "squashfs_paths": [],
       "default_boot_params": "initrd=initrd ramdisk_size=16777216 rw quiet",
       "auto_install_type": "proxmox",
-      "boot_method": "kernel"
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Official)",
+          "base": "https://download.proxmox.com/iso"
+        }
+      ],
+      "releases": [
+        {
+          "label": "Virtual Environment 9.3 (amd64)",
+          "path": "/proxmox-ve_9.3-1.iso",
+          "sha256": "cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36"
+        },
+        {
+          "label": "Backup Server 4.2 (amd64)",
+          "path": "/proxmox-backup-server_4.2-1.iso",
+          "sha256": "2fb299deac3929253712c9c3dfc9237edbe70af83c8848467616b771a1d5453e"
+        },
+        {
+          "label": "Mail Gateway 9.1 (amd64)",
+          "path": "/proxmox-mail-gateway_9.1-1.iso",
+          "sha256": "79402f6398c50a76fca66a32c3c0a50da3f71d35c1d7a1bea022e4b1c6c864d6"
+        }
+      ]
     },
     {
       "id": "truenas-scale",
@@ -146,7 +169,20 @@
       "initrd_paths": ["/initrd.img"],
       "squashfs_paths": ["/live/filesystem.squashfs"],
       "default_boot_params": "initrd=initrd boot=live ip=dhcp fetch={{BASE_URL}}/isos/{{FILENAME}} systemd.mount-extra=/run/live/medium:/cdrom:none:bind,ro systemd.mask=mount-cd.service",
-      "boot_method": "kernel"
+      "boot_method": "kernel",
+      "mirrors": [
+        {
+          "region": "Global (Official)",
+          "base": "https://download.sys.truenas.net"
+        }
+      ],
+      "releases": [
+        {
+          "label": "25.10.2.1 Goldeye (amd64)",
+          "path": "/TrueNAS-SCALE-Goldeye/25.10.2.1/TrueNAS-SCALE-25.10.2.1.iso",
+          "sha256": "8893779b90e666a9e999daca3ed996be7ee264e6aa3ca802453d71929b7c70a1"
+        }
+      ]
     },
     {
       "id": "debian",

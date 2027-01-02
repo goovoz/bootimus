@@ -8,6 +8,7 @@ import (
 	"bootimus/internal/models"
 	"bootimus/internal/profiles"
 	"bootimus/internal/tools"
+	"bootimus/internal/unattended"
 	"fmt"
 	"log"
 	"net/url"
@@ -615,10 +616,18 @@ func (mb *MenuBuilder) buildKernelBootSection(img *models.Image, encodedFilename
 			initrdPath = encodePathSegments(img.InitrdOverride)
 			initrdName = "--name initrd "
 		}
+		if img.Distro == autoinstall.DistroProxmox && !hasParam(bootParams, "initramfs_options") {
+			bootParams += " initramfs_options=size=90%"
+		}
 		sb.WriteString(fmt.Sprintf("kernel %s/boot/%s/%s%s%s\n", baseURL, cacheDir, kernelPath, autoInstallParam, bootParams))
-		sb.WriteString(fmt.Sprintf("initrd %s%s/boot/%s/%s\n", initrdName, baseURL, cacheDir, initrdPath))
 		if img.Distro == autoinstall.DistroProxmox {
-			sb.WriteString(fmt.Sprintf("initrd %s/isos/%s?mac=%s proxmox.iso\n", baseURL, encodedFilename, mb.macAddress))
+			answer := ""
+			if mb.autoInstallTypes[img.ID] == autoinstall.TypeProxmox {
+				answer = "&answer=1"
+			}
+			sb.WriteString(fmt.Sprintf("initrd --name initrd %s/isos/%s?mac=%s&installer=1%s || goto failed\n", baseURL, encodedFilename, mb.macAddress, answer))
+		} else {
+			sb.WriteString(fmt.Sprintf("initrd %s%s/boot/%s/%s\n", initrdName, baseURL, cacheDir, initrdPath))
 		}
 		if img.ShimPath != "" {
 			sb.WriteString(fmt.Sprintf("iseq ${platform} efi && shim %s/boot/%s/%s ||\n", baseURL, cacheDir, encodePathSegments(img.ShimPath)))
@@ -644,7 +653,12 @@ func (mb *MenuBuilder) buildAutoInstallParam(img *models.Image, baseURL, encoded
 		return fmt.Sprintf(" inst.ks=%s", installURL)
 	case autoinstall.TypeAutoinstall:
 		return fmt.Sprintf(" autoinstall ds=nocloud-net;s=%s/autoinstall/%s/mac/%s/", baseURL, encodedFilename, mb.macAddress)
+	case autoinstall.TypeProxmox:
+		return " " + unattended.ProxmoxStartParam
 	case autoinstall.TypeScript:
+		if img.Distro == autoinstall.DistroTrueNAS {
+			return " " + unattended.TrueNASParam(installURL)
+		}
 		return fmt.Sprintf(" script=%s", installURL)
 	case autoinstall.TypeAutoYaST:
 		return fmt.Sprintf(" autoyast=%s", installURL)

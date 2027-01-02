@@ -532,7 +532,7 @@ Imágenes de nodo, clústeres y equipos de Omni: los endpoints están en la [gu�
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | Lista los perfiles con el número de clientes y grupos que usa cada uno |
-| `POST` | `/api/deployment-profiles` | Crear: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | Crear: `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | Actualiza un perfil |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | Borra un perfil y lo quita de los clientes y grupos |
 | `GET` | `/api/clients/effective?mac=<MAC>` | Los ajustes en vigor para un cliente y el origen de cada valor |

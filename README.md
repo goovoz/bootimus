@@ -35,7 +35,7 @@ Website: [bootimus.com](https://bootimus.com/)
 
 **Installing**
 
-- Unattended installs of Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch and Windows: fill in accounts, SSH keys, disk and packages, tick the machines and click Install
+- Unattended installs of Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch, Windows, Proxmox and TrueNAS: fill in accounts, SSH keys, disk and packages, tick the machines and click Install
 - An editor for kickstart, preseed, autoinstall and autounattend.xml files, as a form or as the raw file
 - Capture a disk with Clonezilla and restore it to one machine or a whole group
 - Kubernetes nodes with Talos or Flatcar, or joined to Sidero Omni (not yet tested with a real Omni account)
@@ -179,7 +179,7 @@ The guides are available in [English](docs/en), [Deutsch](docs/de), [Español](d
 
 **Omarchy** (new, feedback welcome) installs from its ISO over NBD, so clients must reach port 10809 on the server. See the [Image Management Guide](docs/en/images.md#omarchy).
 
-TrueNAS SCALE uses a dedicated installer profile. SCALE 25.10.2.1 was tested through installation and disk boot in UEFI QEMU with 8 GiB RAM; see the [Image Management Guide](docs/en/images.md#detection-patterns) for requirements and existing-image updates.
+**Proxmox** and **TrueNAS** can install themselves too. Both load their whole ISO into memory: allow 6 GB for Proxmox VE 9.3 and 8 GB for TrueNAS 25.10. See [Install Without Writing a File](docs/en/auto-install.md#install-without-writing-a-file).
 
 ### Red Hat-based
 - Fedora, Fedora Silverblue, Fedora CoreOS, Bazzite, CentOS, Rocky Linux, AlmaLinux, Oracle Linux, Nobara, Mageia

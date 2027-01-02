@@ -114,16 +114,13 @@ func TestBuildKernelBootSectionNoAutoInstall(t *testing.T) {
 	}
 }
 
-func TestBuildKernelBootSectionProxmoxLoadsISOAsSecondInitrd(t *testing.T) {
+func TestBuildKernelBootSectionProxmoxSendsTheISOWithTheInitrd(t *testing.T) {
 	img := &models.Image{ID: 7, Filename: "proxmox-ve_9.1-1.iso", Enabled: true, BootMethod: "kernel", Distro: "proxmox", BootParams: "initrd=initrd ramdisk_size=16777216 rw quiet"}
 	mb := testMenuBuilder(map[uint]string{7: "proxmox"})
 
 	out := mb.buildKernelBootSection(img, "proxmox-ve_9.1-1.iso", "proxmox-ve_9.1-1")
-	if !strings.Contains(out, "initrd http://10.0.0.1:8080/boot/proxmox-ve_9.1-1/initrd\n") {
-		t.Errorf("expected the installer initrd line, got:\n%s", out)
-	}
-	if !strings.Contains(out, "initrd http://10.0.0.1:8080/isos/proxmox-ve_9.1-1.iso?mac=aa:bb:cc:dd:ee:ff proxmox.iso\n") {
-		t.Errorf("expected the ISO to be loaded as proxmox.iso, got:\n%s", out)
+	if !strings.Contains(out, "initrd --name initrd http://10.0.0.1:8080/isos/proxmox-ve_9.1-1.iso?mac=aa:bb:cc:dd:ee:ff&installer=1&answer=1 || goto failed\n") || strings.Contains(out, "/boot/proxmox-ve_9.1-1/initrd") {
+		t.Errorf("expected one initrd that holds the ISO, got:\n%s", out)
 	}
 }
 

@@ -32,7 +32,7 @@ Passwords are stored as bcrypt hashes and are never returned by ordinary read AP
 
 Image-authentication requests use a five-minute menu token, scoped to the client MAC and source address. Changing the global password or restarting the server invalidates it. MAC addresses are not device identities. Use **Lock network-boot menu** to leave the menu or authenticate again after expiry; expiry does not hide an already displayed menu.
 
-The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths, except for a disk-imaging job you have already set for a client.
+The checks apply to ISO images and the global network-boot menu. There are no separate passwords for tools, SAN targets, disk-imaging jobs or Kubernetes node images; the global password covers entry to those boot paths, except for a disk-imaging job you have already set for a client, and for [Kubernetes machines](kubernetes.md#with-a-boot-menu-password) you have chosen.
 
 ## Test a password without a client
 

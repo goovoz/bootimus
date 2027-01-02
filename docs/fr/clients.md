@@ -739,13 +739,6 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
-## Étapes suivantes
-
--  Configure la [Gestion des images](images.md) pour ajouter des ISOs
--  Utilise la [Console d'administration](admin.md) pour la gestion
--  Configure la [Configuration DHCP](dhcp.md) pour le boot réseau
--  Consulte les [Logs de boot](admin.md#logs-de-boot) pour le monitoring
-
 ## Statistiques de démarrage natif Raspberry Pi / TFTP
 
 Un Pi qui démarre directement depuis son firmware ne demande jamais de menu iPXE ni
@@ -778,3 +771,10 @@ suivants dans les 30 secondes après le transfert compté sont ignorés, y compr
 après un redémarrage du serveur ; un vrai redémarrage dans cette fenêtre est donc
 ignoré lui aussi, car TFTP n'a pas d'identifiant de session de démarrage. Les
 réplicas tiennent leurs propres statistiques de transfert.
+
+## Étapes suivantes
+
+-  Configure la [Gestion des images](images.md) pour ajouter des ISOs
+-  Utilise la [Console d'administration](admin.md) pour la gestion
+-  Configure la [Configuration DHCP](dhcp.md) pour le boot réseau
+-  Consulte les [Logs de boot](admin.md#logs-de-boot) pour le monitoring

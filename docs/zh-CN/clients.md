@@ -735,13 +735,6 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
-## 下一步
-
--  配置 [镜像管理](images.md) 添加 ISO
--  使用 [管理控制台](admin.md) 进行管理
--  设置 [DHCP 配置](dhcp.md) 实现网络引导
--  查看 [引导日志](admin.md#引导日志) 进行监控
-
 ## Raspberry Pi 原生 / TFTP 引导统计
 
 直接从固件引导的 Pi 从不请求 iPXE 菜单或 HTTP 引导镜像,因此这些请求无法更新它的统计信息。要统计这类引导:
@@ -755,3 +748,10 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clie
 这种方式适用于外部 DHCP 和中继,因为它不根据源 IP 或 Pi 序列号推断 MAC。它只改变统计信息,不改变 DHCP、TFTP 路径、镜像权限或密码保护。手动注册的客户端保持为 **Static**;该标签并不表示它是否引导过。
 
 成功的活动条目表示**所配置的文件已传输完成**,而不是操作系统已经启动。失败的传输不计数。在已计数的传输之后 30 秒内的后续传输会被忽略,服务器重启后也是如此;由于 TFTP 没有引导会话标识符,在该时间窗口内发生的真正重启也会被忽略。副本保留各自的传输统计。
+
+## 下一步
+
+-  配置 [镜像管理](images.md) 添加 ISO
+-  使用 [管理控制台](admin.md) 进行管理
+-  设置 [DHCP 配置](dhcp.md) 实现网络引导
+-  查看 [引导日志](admin.md#引导日志) 进行监控

@@ -532,7 +532,7 @@ Images de nœud, clusters et machines Omni : les endpoints sont listés dans le 
 | Méthode | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/deployment-profiles` | Liste les profils avec le nombre de clients et de groupes qui utilisent chacun |
-| `POST` | `/api/deployment-profiles` | Crée : `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images}` |
+| `POST` | `/api/deployment-profiles` | Crée : `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
 | `PUT` | `/api/deployment-profiles?id=<id>` | Met à jour un profil |
 | `DELETE` | `/api/deployment-profiles?id=<id>` | Supprime un profil et le retire des clients et des groupes |
 | `GET` | `/api/clients/effective?mac=<MAC>` | Les réglages en vigueur pour un client et la source de chaque valeur |
