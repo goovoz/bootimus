@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -168,11 +167,6 @@ func relativeISOBase(dataDir, isoPath string) string {
 }
 
 func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
-	bsdtarPath, err := exec.LookPath("bsdtar")
-	if err != nil {
-		return nil, fmt.Errorf("bsdtar not available: %w", err)
-	}
-
 	filename := filepath.Base(isoPath)
 	isoBase := relativeISOBase(e.dataDir, isoPath)
 	extractDir := filepath.Join(e.dataDir, isoBase, "iso")
@@ -182,9 +176,8 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 	}
 
 	log.Printf("bsdtar: Extracting %s to %s", filename, extractDir)
-	cmd := exec.CommandContext(e.ctx, bsdtarPath, "-xf", isoPath, "-C", extractDir)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("bsdtar failed: %w (%s)", err, strings.TrimSpace(string(output)))
+	if err := extractWithBsdtar(e.ctx, isoPath, extractDir, nil); err != nil {
+		return nil, err
 	}
 
 	bootPaths := []struct{ kernel, initrd, squashfs string }{
@@ -196,6 +189,7 @@ func (e *Extractor) extractViaBsdtar(isoPath string) (*BootFiles, error) {
 		{"vmlinuz", "initrd.img", "live/filesystem.squashfs"},
 		{"boot/vmlinuz-linux", "boot/initramfs-linux.img", ""},
 		{"arch/boot/x86_64/vmlinuz-linux", "arch/boot/x86_64/initramfs-linux.img", ""},
+		{"arch/boot/x86_64/vmlinuz-linux-omarchy", "arch/boot/x86_64/initramfs-linux-omarchy.img", ""},
 		{"images/pxeboot/vmlinuz", "images/pxeboot/initrd.img", ""},
 		{"boot/x86_64/loader/linux", "boot/x86_64/loader/initrd", ""},
 	}
@@ -260,19 +254,14 @@ func detectDistroFromFilename(filename string) string {
 	patterns := map[string]string{
 		"ubuntu": "ubuntu", "debian": "debian", "mint": "mint", "popos": "popos",
 		"pop-os": "popos", "elementary": "elementary", "zorin": "zorin",
-		"arch": "arch", "cachyos": "arch", "endeavouros": "arch", "manjaro": "manjaro",
+		"arch": "arch", "omarchy": "omarchy", "cachyos": "arch", "endeavouros": "arch", "manjaro": "manjaro",
 		"fedora": "fedora", "centos": "centos", "rocky": "fedora", "alma": "fedora",
 		"nixos": "nixos", "opensuse": "opensuse", "alpine": "alpine", "gentoo": "gentoo",
 		"void": "void", "slackware": "slackware", "freebsd": "freebsd",
 		"openbsd": "openbsd", "netbsd": "netbsd",
 		"proxmox": "proxmox", "truenas-scale": "truenas-scale", "kali": "kali", "parrot": "parrot",
 	}
-	for pattern, distro := range patterns {
-		if strings.Contains(lower, pattern) {
-			return distro
-		}
-	}
-	return ""
+	return matchDistroPattern(patterns, lower)
 }
 
 func detectISOFormat(isoPath string) (bool, error) {
@@ -468,25 +457,22 @@ func detectDistroName(img *iso9660.Image, isoPath string) string {
 		"slackware":       "slackware",
 		"solus":           "solus",
 		"steamos":         "arch",
+		"omarchy":         "omarchy",
 		"tinycore":        "tinycore",
 		"alpine":          "alpine",
 		"clearlinux":      "clearlinux",
 		"clear-linux":     "clearlinux",
 	}
 
-	for pattern, distro := range distroPatterns {
-		if strings.Contains(filename, pattern) {
-			return distro
-		}
+	if distro := matchDistroPattern(distroPatterns, filename); distro != "" {
+		return distro
 	}
 
 	if fileExists(img, "/.disk/info") {
 		if content := readFileContent(img, "/.disk/info"); content != "" {
 			contentLower := strings.ToLower(content)
-			for pattern, distro := range distroPatterns {
-				if strings.Contains(contentLower, pattern) {
-					return distro
-				}
+			if distro := matchDistroPattern(distroPatterns, contentLower); distro != "" {
+				return distro
 			}
 		}
 	}
@@ -515,7 +501,7 @@ func (e *Extractor) detectUbuntuDebian(img *iso9660.Image) (*BootFiles, error) {
 		found.Distro = "debian"
 		found.BootParams = ""
 		found.NetbootRequired = true
-		found.NetbootURL = "http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz"
+		found.NetbootURL = "https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz"
 		return found, nil
 	}
 
@@ -560,15 +546,15 @@ func (e *Extractor) detectUbuntuDebian(img *iso9660.Image) (*BootFiles, error) {
 			if p.distro == "debian" && strings.Contains(p.kernel, "/install") {
 				bootFiles.NetbootRequired = true
 				if strings.Contains(p.kernel, "/install.a64") {
-					bootFiles.NetbootURL = "http://ftp.debian.org/debian/dists/trixie/main/installer-arm64/current/images/netboot/netboot.tar.gz"
+					bootFiles.NetbootURL = "https://deb.debian.org/debian/dists/trixie/main/installer-arm64/current/images/netboot/netboot.tar.gz"
 				} else {
-					bootFiles.NetbootURL = "http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz"
+					bootFiles.NetbootURL = "https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz"
 				}
 			}
 			if p.distro == "ubuntu-installer" && (strings.Contains(p.kernel, "/install") || strings.Contains(p.kernel, "/install.amd")) {
 				bootFiles.Distro = "ubuntu"
 				bootFiles.NetbootRequired = true
-				bootFiles.NetbootURL = "http://archive.ubuntu.com/ubuntu/dists/noble/main/installer-amd64/current/legacy-images/netboot/netboot.tar.gz"
+				bootFiles.NetbootURL = "https://archive.ubuntu.com/ubuntu/dists/noble/main/installer-amd64/current/legacy-images/netboot/netboot.tar.gz"
 			}
 			return bootFiles, nil
 		}
@@ -864,6 +850,8 @@ func (e *Extractor) cacheBootFiles(files *BootFiles, img *iso9660.Image, isoPath
 	return nil
 }
 
+const maxFolderDepth = 64
+
 func (e *Extractor) extractISOContents(img *iso9660.Image, isoPath, destDir string) error {
 	tarErr := extractWithBsdtar(e.ctx, isoPath, destDir, e.progress)
 	if tarErr == nil {
@@ -885,10 +873,16 @@ func (e *Extractor) extractISOContents(img *iso9660.Image, isoPath, destDir stri
 	}
 	defer dest.Close()
 
-	return e.extractDirectory(root, dest, ".", "/")
+	return e.extractDirectory(root, dest, ".", "/", 0)
 }
 
-func (e *Extractor) extractDirectory(dir *iso9660.File, dest *os.Root, destRel, isoPath string) error {
+func (e *Extractor) extractDirectory(dir *iso9660.File, dest *os.Root, destRel, isoPath string, depth int) error {
+	if err := e.ctx.Err(); err != nil {
+		return err
+	}
+	if depth > maxFolderDepth {
+		return fmt.Errorf("%w: folders are nested too deeply", ErrUnsafeEntry)
+	}
 	children, err := safeGetChildren(dir)
 	if err != nil {
 		log.Printf("Warning: failed to get children of %s: %v (skipping)", isoPath, err)
@@ -919,7 +913,7 @@ func (e *Extractor) extractDirectory(dir *iso9660.File, dest *os.Root, destRel, 
 				continue
 			}
 
-			if err := e.extractDirectory(child, dest, childRel, childISOPath); err != nil {
+			if err := e.extractDirectory(child, dest, childRel, childISOPath, depth+1); err != nil {
 				return err
 			}
 		} else {
@@ -1347,7 +1341,7 @@ func (e *Extractor) extractUDFContents(reader *udf.Reader, destDir string) error
 	defer dest.Close()
 
 	for _, file := range root {
-		if err := e.extractUDFFile(file, dest, "."); err != nil {
+		if err := e.extractUDFFile(file, dest, ".", 0); err != nil {
 			if errors.Is(err, ErrUnsafeEntry) || e.ctx.Err() != nil {
 				return err
 			}
@@ -1358,7 +1352,13 @@ func (e *Extractor) extractUDFContents(reader *udf.Reader, destDir string) error
 	return nil
 }
 
-func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel string) error {
+func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel string, depth int) error {
+	if err := e.ctx.Err(); err != nil {
+		return err
+	}
+	if depth > maxFolderDepth {
+		return fmt.Errorf("%w: folders are nested too deeply", ErrUnsafeEntry)
+	}
 	name := file.Name()
 	if !pathsafe.EntryName(name) {
 		return fmt.Errorf("%w: %q in %s", ErrUnsafeEntry, name, filepath.ToSlash(parentRel))
@@ -1376,7 +1376,7 @@ func (e *Extractor) extractUDFFile(file *udf.File, dest *os.Root, parentRel stri
 		}
 
 		for _, child := range children {
-			if err := e.extractUDFFile(child, dest, destRel); err != nil {
+			if err := e.extractUDFFile(child, dest, destRel, depth+1); err != nil {
 				if errors.Is(err, ErrUnsafeEntry) || e.ctx.Err() != nil {
 					return err
 				}

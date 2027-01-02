@@ -26,6 +26,7 @@ func TestMatchProfile_RealISOFilenames(t *testing.T) {
 		{"flatcar_production_iso_image.iso", "flatcar"},
 		{"archlinux-2025.04.01-x86_64.iso", "arch"},
 		{"cachyos-desktop-linux-250101.iso", "arch"},
+		{"omarchy-4.6.3-x86.iso", "omarchy"},
 		{"manjaro-kde-24.0.0-240416-linux69.iso", "manjaro"},
 		{"Fedora-Workstation-Live-x86_64-41-1.4.iso", "fedora"},
 		{"Rocky-9.4-x86_64-minimal.iso", "rocky"},

@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -521,6 +522,10 @@ Set-DhcpServerv4OptionValue -PolicyName "BIOS" -OptionId 67 -Value "undionly.kpx
 
 Если клиент вообще не появляется на этой странице, его широковещательные запросы до Bootimus не доходят: проверьте интерфейс, к которому он привязан (`--bind-interface`), VLAN и конфигурацию DHCP relay. Если он появляется с ответом, но всё равно не грузится, прошивка не принимает оффер; см. следующий раздел.
 
+### Address Already in Use на UDP/67
+
+`proxyDHCP: failed to start: listen UDP/67: bind: address already in use` означает, что порт занят другим DHCP-сервером — обычно это dnsmasq, запущенный libvirt (`virbr0`), общий доступ к подключению в NetworkManager или Docker Desktop. Найдите его командой `ss -lunp 'sport = :67'`. Когда задан `--bind-interface <nic>` (или `bind_interface` в конфигурации, `BOOTIMUS_BIND_INTERFACE` в окружении), Bootimus привязывает сокет к одному интерфейсу, а Linux позволяет двум серверам делить порт, если каждый привязан к своему интерфейсу, поэтому направьте Bootimus на сетевую карту LAN и не трогайте другой сервер. Для быстрой проверки подойдёт и остановка другого сервера (например, `virsh net-destroy default`).
+
 ### Клиент не получает DHCP-оффер
 
 ```bash
@@ -569,7 +574,7 @@ docker logs bootimus | grep TFTP
 curl http://192.168.1.10:8080/menu.ipxe
 
 # Проверить, что ISO есть
-curl -u admin:password http://192.168.1.10:8081/api/images
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.10:8081/api/images
 
 # Убедиться, что у клиента есть доступ к HTTP-порту
 telnet 192.168.1.10 8080

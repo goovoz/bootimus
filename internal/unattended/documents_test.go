@@ -12,6 +12,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"bootimus/internal/autoinstall"
 	"bootimus/internal/models"
 
 	yaml "go.yaml.in/yaml/v3"
@@ -57,7 +58,7 @@ func checkShell(t *testing.T, shell, name, script string) {
 
 func TestEveryLinuxDocumentIsValid(t *testing.T) {
 	for _, distro := range Distros() {
-		if SystemOf(distro) != models.InstallSystemLinux {
+		if SystemOf(distro) != models.InstallSystemLinux || distro == autoinstall.DistroProxmox {
 			continue
 		}
 		m := testMachine(t, distro)
@@ -262,5 +263,17 @@ func TestReadMedia(t *testing.T) {
 	m.Media, m.Setup.Edition, m.Setup.ProductKey = media, "Windows 11 Pro", ""
 	if answer := document(t, m, DocumentAnswer); !strings.Contains(answer, "<Key>"+volume+"</Key>") {
 		t.Errorf("without a key, Setup asks which edition to install:\n%s", answer)
+	}
+}
+
+func TestInstallNeedsThePasswordsLeftOutOfAConfigurationFile(t *testing.T) {
+	m := testMachine(t, "debian")
+	m.Setup.Accounts[0].PasswordHash, m.Setup.Accounts[0].SealedPassword, m.Setup.Accounts[0].PasswordMissing = "", "", true
+	if _, err := m.Document(DocumentAnswer); err == nil || !strings.Contains(err.Error(), "enter it in the deployment profile") {
+		t.Errorf("Document without the password = %v", err)
+	}
+	m.Masked = true
+	if _, err := m.Document(DocumentAnswer); err != nil {
+		t.Errorf("preview without the password: %v", err)
 	}
 }

@@ -1,16 +1,16 @@
 # Auto-Install Guide
 
-Run unattended installs across Windows, Ubuntu, Debian, Red Hat-family distros, openSUSE, Fedora CoreOS, Flatcar and Proxmox VE. Drop a config file in once, attach it to an image, and every PXE boot finishes installation without a single keystroke.
+Run unattended installs across Windows, Ubuntu, Debian, Red Hat-family distros, openSUSE, Fedora CoreOS, Flatcar, Proxmox and TrueNAS. Drop a config file in once, attach it to an image, and every PXE boot finishes installation without a single keystroke.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [Install Without Writing a File](#install-without-writing-a-file)
 - [Edit the Complete File](#edit-the-complete-file)
+- [Choosing a Windows answer file at boot](#choosing-a-windows-answer-file-at-boot)
 - [Supported Formats](#supported-formats)
 - [The File Library](#the-file-library)
 - [Attaching Files](#attaching-files)
-- [Choosing a Windows answer file at boot](#choosing-a-windows-answer-file-at-boot)
 - [Resolution Order](#resolution-order)
 - [Placeholders](#placeholders)
 - [Variables](#variables)
@@ -37,7 +37,7 @@ Bootimus serves the rendered file over HTTP on the auto-install endpoint. Linux 
 
 ## Install Without Writing a File
 
-You do not need an answer file for Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux or Windows. Describe the machine in a [deployment profile](deployment-profiles.md) and Bootimus writes the file.
+You do not need an answer file for Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux, Windows, Proxmox or TrueNAS. Describe the machine in a [deployment profile](deployment-profiles.md) and Bootimus writes the file.
 
 1. Open **Clients** → **Deployment Profiles** → **Add Deployment Profile** and choose **Fill in the settings here**.
 2. Add one or more accounts, each with a password, SSH keys or both. Choose the disk, language, keyboard, time zone, extra packages, a [package mirror](package-mirrors.md) and any commands to run at the end. **Duplicate** copies a profile, including its saved passwords, when you need a variant.
@@ -55,7 +55,11 @@ bootimus install cancel 12
 
 **Windows product key.** Leave it blank to use the setup key that comes with the ISO. It installs the edition you chose but does not activate Windows; do that afterwards.
 
-**Passwords.** For Linux, Bootimus keeps only a hash. For Windows, which needs the password itself, it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
+**Passwords.** For Linux, Bootimus keeps only a hash. Windows and TrueNAS need the password itself, so it is stored encrypted with a key in `data/secrets.key`. Neither is ever shown again. Backups leave that key out, so after restoring on a new server enter Windows and TrueNAS passwords and product keys again, or copy the file yourself. Machines fetch their settings over plain HTTP, and only while their install is open: use a boot network you trust, and prefer SSH keys. An administrator with an SSH key and no password can use `sudo` without one.
+
+**Proxmox** (Virtual Environment, Backup Server and Mail Gateway). The first administrator's password is also the password of `root`. Administrators can sign in to the web interface of Virtual Environment and Backup Server with the realm **Linux PAM**; in Mail Gateway, sign in as `root`. The Proxmox installer cannot stop when a machine has several disks, so choose the first disk, which skips USB drives, or name one. The system is installed on ext4 and keeps the address it got from DHCP as a fixed address. It reports back the first time it starts from its own disk, so it must still reach Bootimus then. For ZFS or another network setup, write [your own answer file](#proxmox-ve-answer-file). Virtual Environment 9.3 was tested from start to finish on a machine with 6 GB of memory; Backup Server and Mail Gateway use the same installer but have not been tested.
+
+**TrueNAS.** There is one account, `truenas_admin`, with a password of at least 6 characters. Choose the disk for the system; you set everything else, such as the time zone, users, pools and shares, in TrueNAS afterwards. The install stops, without erasing anything, when another disk already holds a TrueNAS system. The whole ISO is kept in memory, so give the machine 8 GB. Tested with TrueNAS 25.10.2.1.
 
 **Before you start.** Extract the image's boot files. Debian also needs its **netboot files**, and Windows needs [SMB and Patch SMB](#windows-notes). If a Windows image holds several editions, name one in the profile. Arch Linux cannot be installed on LVM this way. Ubuntu loads its whole ISO into memory, so the machine needs more memory than the ISO is large; see [Memory Requirements for Casper Live ISOs](images.md#memory-requirements-for-casper-live-isos). Order installs on the main server; a [replica](multi-site.md) does not run them.
 
@@ -67,7 +71,7 @@ bootimus install cancel 12
 2. Open **Raw** to see the result and add anything the form does not cover.
 3. Save. Attach the file to an image, group, client or profile, as described in [Attaching Files](#attaching-files).
 
-Your edits stay when you change the settings later. If you and the settings changed the same lines, Bootimus shows both and asks which to keep. Files you upload or write yourself open in **Raw** only. In a deployment profile, **Edit the complete file** turns its settings into a file and uses that instead.
+Your edits stay when you change the settings later. If you and the settings changed the same lines, Bootimus shows both and asks which to keep. Files you upload or write yourself open in **Raw** only. In a deployment profile, **Edit the complete file** turns its settings into a file and uses that instead. Proxmox and TrueNAS are not in this list. Install them with the settings in a deployment profile, or write [your own file](#proxmox-ve-answer-file) for Proxmox.
 
 ```bash
 bootimus install file web-servers --save web.cfg
@@ -122,7 +126,7 @@ The type is derived from the file's extension and the distro directory it lives 
 | `autoyast` | `autoyast=<url>` | `application/xml` |
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) or `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
-| `proxmox` | none (the installer fetches the answer file itself, see [Proxmox VE](#proxmox-ve-answer-file)) | `application/toml` |
+| `proxmox` | `proxmox-start-auto-installer` (Bootimus puts the address of the answer file into the ISO, see [Proxmox VE](#proxmox-ve-answer-file)) | `application/toml` |
 | `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | none | `text/plain` |
 
@@ -211,7 +215,7 @@ These tokens are substituted per-client at serve time:
 
 | Token | Replaced with |
 |-------|---------------|
-| `{{MAC}}` | Client MAC address (lowercase, colon-separated); for Proxmox VE, the first interface MAC in the installer's request that matched a known client, otherwise the first interface listed |
+| `{{MAC}}` | Client MAC address (lowercase, colon-separated) |
 | `{{CLIENT_NAME}}` | Friendly name from the Clients table |
 | `{{HOSTNAME}}` | Same as `{{CLIENT_NAME}}` (alias for clarity in configs) |
 | `{{INSTALL_HOSTNAME}}` | Client name made safe to use as a hostname, or `host-` and the end of the MAC address when there is none |
@@ -453,21 +457,11 @@ This boots the live system with your config applied. To install to disk, add `co
 
 ### Proxmox VE (answer file)
 
-Proxmox VE installs from an `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). The stock installer does not read an answer-file URL from the kernel command line, so the ISO has to be prepared once with `proxmox-auto-install-assistant` to fetch the answer from Bootimus over HTTP:
+Proxmox Virtual Environment, Backup Server and Mail Gateway install from an `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). Use the ISO as you downloaded it. When a machine has an answer file, Bootimus adds the address of that file to the ISO while sending it, and starts the automatic installer. The ISO on the server does not change. An ISO that you prepared yourself with `proxmox-auto-install-assistant` also works.
 
-1. On any Debian or Proxmox host, install `proxmox-auto-install-assistant` and remaster the ISO, pointing the fetch URL at the Bootimus auto-install endpoint for the filename you are about to upload:
+1. Add the ISO under **Images** and extract its boot files.
 
-   ```bash
-   proxmox-auto-install-assistant prepare-iso proxmox-ve_9.1-1.iso \
-     --fetch-from http \
-     --url "http://<server>:8080/autoinstall/proxmox-ve_9.1-1-auto-from-http.iso"
-   ```
-
-   The assistant writes `proxmox-ve_9.1-1-auto-from-http.iso` next to the source. The URL must contain the filename of the ISO you upload, so match the two.
-
-2. Upload the remastered ISO through **Images**. The `proxmox` profile extracts `/boot/linux26` and `/boot/initrd.img`, and the boot menu loads the ISO itself as a second initrd (`proxmox.iso`), which is how the official iPXE flow supplies the installation medium.
-
-3. Create `data/autoinstall/proxmox/answer.toml` and attach it to the image, a client or a group:
+2. Create `data/autoinstall/proxmox/answer.toml` and attach it to the image, a client or a group:
 
    ```toml
    [global]
@@ -491,9 +485,7 @@ Proxmox VE installs from an `answer.toml` ([Automated Installation](https://pve.
    url = "{{CALLBACK_URL}}"
    ```
 
-At boot the installer `POST`s a JSON description of the machine (product, ISO release, DMI data and `network_interfaces` with each `link` and `mac`) to the URL. Bootimus reads the interface MACs, resolves the client by the first one that matches a known client (falling back to the image default otherwise), renders the attached `.toml` and returns it as `application/toml`. `{{MAC}}` is the MAC that matched. The `[post-installation-webhook]` section makes the installer call `{{CALLBACK_URL}}` once the install has finished, so the client's install record moves to `completed`.
-
-Nothing is added to the kernel command line for this type. A `proxmox-answer=<url>` kernel parameter has been requested upstream ([Proxmox bug 8219](https://bugzilla.proxmox.com/show_bug.cgi?id=8219)) but has not shipped; once it does, the remastering step becomes unnecessary.
+At boot the installer `POST`s a JSON description of the machine to that address. The address holds the MAC address the machine booted with, so Bootimus finds the right file, fills in the placeholders and returns it as `application/toml`. An ISO that you prepared yourself may have no MAC address in its URL. Bootimus then uses the first network interface in the description that matches a known client, or the image's own file if none does. The `[post-installation-webhook]` section makes the installer call `{{CALLBACK_URL}}` once the install has finished, so the client's install record moves to `completed`.
 
 ## Not Supported
 
@@ -580,7 +572,7 @@ Remember that `&` inside XML attributes or text must be written as `&amp;` if yo
 
 ### Talos and Flatcar nodes
 
-Kubernetes nodes enrolled through the **Kubernetes** tab already report through the machine config flow and the `node.install_started` / `node.install_completed` events. They do not need a callback.
+Kubernetes nodes enrolled through the **Kubernetes** tab already report through the machine config flow and the `node.install_started` / `node.install_completed` events. They do not need a callback. See the [Kubernetes guide](kubernetes.md).
 
 ### Querying the history
 
@@ -675,10 +667,10 @@ The auto-install endpoint clients hit at boot:
 GET  /autoinstall/<image-filename>?mac=<mac>             # preseed, kickstart, autoyast, agama, ignition
 GET  /autoinstall/<image-filename>/mac/<mac>/user-data   # Ubuntu autoinstall
 GET  /autoinstall/<image-filename>/mac/<mac>/meta-data   # Ubuntu autoinstall
-POST /autoinstall/<image-filename>                       # Proxmox VE (JSON system information in the body)
+POST /autoinstall/<image-filename>?mac=<mac>             # Proxmox VE (JSON system information in the body)
 ```
 
-The boot menu builds these URLs with the client's MAC address so per-client overrides resolve correctly; for Ubuntu, cloud-init appends `user-data` and `meta-data` itself. The Proxmox installer does not know the MAC Bootimus booted it with, so it `POST`s its network interfaces and Bootimus matches them against the Clients table. `GET` requests without the MAC address, or in another shape such as `/autoinstall/<image-filename>/user-data`, return 404.
+The boot menu builds these URLs with the client's MAC address so per-client overrides resolve correctly; for Ubuntu, cloud-init appends `user-data` and `meta-data` itself. The Proxmox installer also `POST`s its network interfaces, and Bootimus matches them against the Clients table when the URL has no MAC address. `GET` requests without the MAC address, or in another shape such as `/autoinstall/<image-filename>/user-data`, return 404.
 
 ## Troubleshooting
 
@@ -690,7 +682,7 @@ The boot menu builds these URLs with the client's MAC address so per-client over
 
 `{{HOSTNAME}}` showing up as the literal string in the installed system means the file was served before the substitution ran — usually because the client booted by IP only and the request didn't include a `mac` query param. Confirm the boot menu is generating URLs of the form `/autoinstall/<iso>?mac=<mac>` or `/autoinstall/<iso>/mac/<mac>/`.
 
-On Windows, literal placeholders mean Setup used the unrendered copy staged on the SMB share rather than the file wimboot injects. Preview the client's boot menu (see [Previewing a Client's Boot Menu](clients.md#previewing-a-clients-boot-menu)) and check the Windows section contains an `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` line, and that the image's boot parameters don't include `rawwim`.
+On Windows, literal placeholders mean Setup used the unrendered copy staged on the SMB share rather than the file wimboot injects. Only a share patched by an older release still holds such a copy; **Re-patch SMB** in the image properties removes it. Preview the client's boot menu (see [Previewing a Client's Boot Menu](clients.md#previewing-a-clients-boot-menu)) and check the Windows section contains an `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` line, and that the image's boot parameters don't include `rawwim`.
 
 A `{{VAR.<name>}}` left literal means neither the client nor its group defines that variable, or the name is spelt differently (names are case-sensitive). Every unresolved placeholder is logged when the file is served, and the editor's **Preview** lists them for a chosen client before anything boots.
 
@@ -706,7 +698,7 @@ The `source:` field tells you exactly which slot won.
 
 ### Proxmox installer says it cannot fetch the answer file
 
-The remastered ISO fetches from the exact URL baked in by `prepare-iso`. Check that the filename in that URL matches the ISO as uploaded (renaming the ISO after remastering breaks it), that the client can reach port 8080, and that a `.toml` file is attached at some level of the resolution chain. The server log shows the `POST` and the resolved source; a `400` means the body carried no `network_interfaces`, which points at a very old installer.
+Check that the client can reach the HTTP port (8080 by default), and that a `.toml` file is attached at some level of the resolution chain or an install is open for the machine. The server log shows the request and the source that was used. If you prepared the ISO yourself, the filename in its URL must match the ISO as uploaded. A `400` means that the URL had no MAC address and the request listed no `network_interfaces`.
 
 ### Windows Setup runs interactively
 

@@ -5,14 +5,20 @@ Kompletter Leitfaden zur Verwaltung von Netzwerk-Boot-Clients mit MAC-basierter 
 ##  Inhaltsverzeichnis
 
 - [Überblick](#überblick)
+- [Client-Detailseite](#client-detailseite)
 - [Clients hinzufügen](#clients-hinzufügen)
 - [Client-Berechtigungen](#client-berechtigungen)
 - [Öffentliche vs. private Images](#öffentliche-vs-private-images)
 - [Client-Statistiken](#client-statistiken)
 - [Bulk-Operationen](#bulk-operationen)
+- [Next-Boot-Aktion](#next-boot-aktion)
 - [Boot-Menü eines Clients in der Vorschau ansehen](#boot-menü-eines-clients-in-der-vorschau-ansehen)
 - [Von iSCSI oder AoE booten](#von-iscsi-oder-aoe-booten)
+- [Bereitstellungsprofile](#bereitstellungsprofile)
+- [Wake-on-LAN](#wake-on-lan)
+- [BMC-Stromsteuerung](#bmc-stromsteuerung)
 - [Remote-Konsole](#remote-konsole)
+- [Hardware-Inventar](#hardware-inventar)
 - [Fehlersuche](#fehlersuche)
 
 ## Überblick
@@ -29,6 +35,7 @@ Bootimus nutzt MAC-Adress-basierte Zugriffskontrolle, um zu steuern, welche Clie
 - **Zugewiesene Images**: Wenn ein Client zugewiesene Images hat, sieht er **nur diese** (nicht die volle Public-Liste)
 - **Öffentliche Images zeigen**: Wenn zusätzlich zu zugewiesenen Images aktiviert, sieht der Client sowohl zugewiesene als auch öffentliche Images
 - **Next-Boot-Aktion**: Einmaliger Boot-Image-Override, der sich nach Nutzung automatisch löscht
+- **Bootloader-Set**: Optionaler Override des initialen Bootloaders für diesen Client
 - **Auto-Installations-Variablen**: Benannte Werte, die Auto-Install-Dateien als `{{VAR.<name>}}` zur Verfügung stehen; Gruppenvariablen sind Defaults, Client-Variablen überschreiben sie (siehe [Auto-Install](auto-install.md#variablen))
 
 ### Client-Auto-Discovery
@@ -51,6 +58,34 @@ Entdeckte Clients tauchen in der Clients-Tabelle mit einem "Discovered"-Badge au
 - Clients in PostgreSQL-Datenbank gespeichert
 - Image-Zuweisungen über Many-to-Many-Beziehungstabelle
 - Bessere Performance für große Deployments
+
+## Client-Detailseite
+
+Ein Klick auf eine Zeile in der Client-Liste öffnet die Detailseite des Clients statt des Bearbeitungsformulars. Die Seite ist verlinkbar (`#clients/<mac>` in der Adressleiste), und die Zurück-Taste des Browsers führt zur Liste zurück.
+
+Die Seite zeigt:
+
+- **Kopfzeile**: Name, MAC-Adresse, statisch oder entdeckt, Aktivierungsstatus, Registrierungsstatus, den Status der letzten unbeaufsichtigten Installation, eine anstehende Next-Boot-Aktion und die Client-Gruppe.
+- **Aktionen**: Edit (öffnet das gewohnte Bearbeitungsformular), Make Static, Wake, Next Boot, Installieren (löscht den Rechner und [installiert ihn unbeaufsichtigt](auto-install.md#installieren-ohne-eigene-datei)), BMC-Stromsteuerung mit aktuellem Stromstatus, Open Console, Preview Menu, Capture Disk, Deploy Image und Delete. Schreibgeschützte Nutzer sehen die Seite ohne die Buttons, die etwas ändern.
+- **Übersicht**: letzter Boot, Anzahl der Boots, Bootloader-Set, erlaubte Images, SAN-Ziel, Auto-Install-Datei, BMC-Einstellungen und Zeitstempel.
+- **Bereitstellung**: Client-Gruppe, anstehender Next Boot, Installationsstatus und Zugehörigkeit zu einem Kubernetes-Cluster, danach das wirksame Bereitstellungsprofil (das eigene des Clients oder das von der Gruppe geerbte, verlinkt mit dem Tab Deployment Profiles), die Registrierungsregel, die den Client registriert hat, mit dem Zeitpunkt (oder "manually added" bei statischen Clients) und eine Tabelle der wirksamen Einstellungen mit Image, Auto-Install-Datei, SAN-Ziel, Bootloader-Set, Sichtbarkeit öffentlicher Images, Erststart-Aktion und Disk-Image, jeweils mit der Herkunft des Werts: vom Client selbst, seinem Profil, dem Profil der Gruppe, der Gruppe oder vom Standard. Bei einem entdeckten Client, den noch keine Regel und keine Person zugeordnet hat, sehen Administratoren den Button **Re-evaluate rules**, der die aktivierten Registrierungsregeln erneut ausführt.
+- **Aktivität**: Anzahl der Boots, unbeaufsichtigten Installationen, Disk-Imaging-Jobs und Inventarmeldungen.
+- **Hardware**: das neueste Inventar mit einer Verlaufsansicht, die Werte hervorhebt, die sich zwischen zwei Meldungen geändert haben.
+- **Installationen**: die Datensätze der unbeaufsichtigten Installationen mit Status und Meldungen.
+- **Zeitleiste**: alle für den Client aufgezeichneten Ereignisse, zusammengeführt und neueste zuerst: Boot-Versuche, Installationsfortschritt, Disk-Imaging-Jobs, proxyDHCP-Anfragen, die der PXE-Debug-Recorder noch vorhält, und für Administratoren Einträge des Audit-Logs zu diesem Client. **Load more** blättert weiter zurück.
+
+Die Zeitleiste gibt es auch über die API:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8081/api/clients/timeline?mac=aa:bb:cc:dd:ee:ff&limit=50"
+
+# Nächste Seite mit dem Cursor aus der vorherigen Antwort
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8081/api/clients/timeline?mac=aa:bb:cc:dd:ee:ff&before=2026-10-25T09:00:00Z"
+```
+
+Jeder Eintrag hat `time`, `kind` (`boot`, `install`, `disk`, `dhcp` oder `audit`), `title`, `detail` und `status` (`ok`, `failed`, `pending` oder `info`).
 
 ## Clients hinzufügen
 
@@ -89,6 +124,22 @@ Bootimus akzeptiert MAC-Adressen in diesen Formaten:
 Alle Formate werden auf lowercase mit Doppelpunkten normalisiert.
 
 ## Client-Berechtigungen
+
+### Ein Bootloader-Set wählen
+
+Das Bootloader-Set für den initialen PXE-Download wird in dieser Reihenfolge bestimmt:
+
+1. Bootloader-Set des Clients
+2. Bootloader-Set der Client-Gruppe
+3. Global aktives Bootloader-Set
+
+Wähle ein Set im Bearbeiten-Dialog des Clients oder lass **Default (global setting)** stehen,
+um das der Gruppe und dann die globale Einstellung zu erben.
+
+Die Auswahl pro Client und Client-Gruppe braucht das eingebaute proxyDHCP von
+Bootimus, weil es die MAC-Adresse aus dem PXE-Request nutzt, um einen Boot-Dateinamen
+mit Set-Angabe anzukündigen. Externe DHCP-Server kündigen weiterhin ihren fest
+konfigurierten Dateinamen an und verwenden daher das global aktive Set.
 
 ### Images einem Client zuweisen
 
@@ -467,9 +518,19 @@ Mit LIO (`targetcli`) legst du einen fileio- oder block-Backstore, eine IQN, ein
 - iPXEs `sanboot` setzt einen Bootloader auf der SAN-Platte voraus; es installiert nichts.
 - Schreibgeschützte Nutzer sehen die Targets, aber nicht die CHAP-Passwörter.
 
+## Bereitstellungsprofile
+
+Wenn mehrere Clients dasselbe Image, dieselben Konten und Installationseinstellungen, dasselbe SAN-Ziel oder Bootloader-Set bekommen sollen, lege diese Einstellungen in ein Bereitstellungsprofil und weise es den Clients oder ihrer Gruppe zu, statt jeden Client einzeln auszufüllen. Die eigenen Einstellungen eines Clients haben immer Vorrang vor seinem Profil, und das Profil eines Clients vor dem seiner Gruppe. Der Client-Editor zeigt unter **Effective settings** das Ergebnis. Vorrang, Erststart-Aktionen und Beispiele beschreibt der [Leitfaden für Bereitstellungsprofile](deployment-profiles.md); sein Abschnitt zu den [automatischen Registrierungsregeln](deployment-profiles.md#automatische-registrierungsregeln) erklärt, wie neu entdeckte Rechner automatisch in eine Gruppe und ein Profil kommen.
+
 ## Wake-on-LAN
 
 Sende ein WOL-Magic-Paket, um einen Client aus der Ferne aufzuwecken. Kombiniere das mit **Next Boot**, um eine Maschine zu wecken und sie in ein bestimmtes Image booten zu lassen.
+
+### Eine Gruppe aufwecken
+
+**Wake All (WOL)** weckt die aktivierten Mitglieder über die an der Gruppe gespeicherte Broadcast-Adresse oder, wenn das Feld leer ist, über den Server-Standard. Die einzelnen **Wake**-Buttons verwenden den Server-Standard. Prüfe also die Einstellung der Gruppe, wenn das Wecken einzeln klappt, aber nicht für die Gruppe.
+
+Bootimus sendet das erste Paket, bevor es meldet, dass das Wecken der Gruppe begonnen hat. Schlägt dieser Versand fehl, erscheint der Fehler in der Oberfläche, und die übrigen Mitglieder werden nicht versucht. Andernfalls werden die restlichen Pakete im Hintergrund mit der konfigurierten Staffelverzögerung gesendet. Spätere Fehler findest du in den Log-Einträgen `ClientGroup wake` des Servers. Ein erfolgreicher Versand bestätigt nicht, dass ein Rechner aufgewacht ist.
 
 ### Per API
 
@@ -482,6 +543,50 @@ curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/client
   -H "Content-Type: application/json" \
   -d '{"broadcast_addr":"192.168.1.255"}'
 ```
+
+## BMC-Stromsteuerung
+
+Clients mit einem Baseboard Management Controller lassen sich über den Client-Bearbeiten-Dialog, über die Bulk-Aktionen der Client-Gruppe und über geplante Aufgaben ein-, ausschalten und neu starten. Zwei Protokolle werden unterstützt:
+
+| Protokoll | Typische Hardware | Standardport | Hinweise |
+|---|---|---|---|
+| **Redfish** (Standard) | Server mit iDRAC, iLO, XClarity, OpenBMC oder einem anderen DMTF-Redfish-BMC | 443 | HTTPS mit Basic Authentication |
+| **Intel AMT** | Business-Desktops und Mini-PCs mit Intel vPro, etwa die Dell-OptiPlex-Micro-Reihe | 16992 (16993 mit TLS) | HTTP Digest Authentication; AMT muss zuerst im Firmware-Setup (MEBx) eingerichtet werden |
+
+Der BMC-Host wird immer pro Client gesetzt, weil jeder BMC eine eigene Adresse hat. Protokoll, Port, Benutzername, Passwort und die Option *Skip TLS verify* lassen sich pro Client setzen oder von der Client-Gruppe erben, sodass du für eine Flotte gleicher Rechner die Zugangsdaten nur einmal eingeben musst.
+
+Bei Intel AMT bestimmt der Port den Transport: Lass ihn leer oder setze 16992 für unverschlüsseltes HTTP, oder setze 16993 für TLS. Hake *Skip TLS verify* an, wenn der Rechner sein selbstsigniertes Zertifikat verwendet.
+
+### Stromaktionen
+
+Dieselben Aktionsnamen gelten für beide Protokolle:
+
+| Aktion | Redfish | Intel AMT |
+|---|---|---|
+| `On` | On | Power On |
+| `ForceOff` | ForceOff | Power Off (Soft) |
+| `ForceRestart` | ForceRestart | Master Bus Reset |
+| `GracefulShutdown` | GracefulShutdown | Power Off (Soft, Graceful) |
+| `GracefulRestart` | GracefulRestart | Master Bus Reset (Graceful) |
+
+Bei Intel AMT werden die sanften (graceful) Aktionen nur angeboten, solange der Rechner eingeschaltet ist und im Betriebssystem der [Intel Local Manageability Service](https://github.com/intel/lms) läuft. Bootimus prüft, welche Zustände der Rechner gerade anbietet, und meldet einen klaren Fehler, statt auf ein hartes Ausschalten zurückzufallen.
+
+### Per API
+
+```bash
+# Protokoll und Zugangsdaten an einem Client setzen
+curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients/update?mac=00:11:22:33:44:55" \
+  -H "Content-Type: application/json" \
+  -d '{"bmc_protocol":"amt","ipmi_host":"192.168.1.50","ipmi_username":"admin","ipmi_password":"secret"}'
+
+# Stromstatus abfragen
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/clients/power/status?mac=00:11:22:33:44:55"
+
+# Stromaktion senden
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/clients/power?mac=00:11:22:33:44:55&action=On"
+```
+
+`bmc_protocol` akzeptiert `redfish` oder `amt`. Lass es am Client leer, um das Protokoll der Gruppe zu erben; ein überall leeres Protokoll bedeutet Redfish.
 
 ## Remote-Konsole
 
@@ -554,6 +659,17 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/images?
   -d '{"public":true,"enabled":true}'
 ```
 
+### Lokaler Start führt zurück ins Menü oder bleibt stehen
+
+**Symptome**: Die Wahl von **Boot from Local Disk** (oder der Timeout des Menüs auf diesem Eintrag) zeigt "Network setup failed", führt zurück ins Menü oder lässt den Rechner an einer Firmware-Abfrage stehen, statt das Betriebssystem auf der Festplatte zu starten.
+
+**So funktioniert es**: iPXE kann unter UEFI kein lokales Betriebssystem direkt starten, deshalb gibt Bootimus die Kontrolle an die Firmware zurück. Auf BIOS-Clients versucht das Menü zuerst `sanboot --drive 0x80`, was die erste Festplatte direkt startet. Auf UEFI-Clients beendet sich iPXE mit einem Fehlerstatus, damit die Firmware zum nächsten Eintrag ihrer Boot-Reihenfolge weitergeht. Clients, die die Bootimus-Bootloader aus der Zeit vor diesem Verhalten chainloaden, brauchen die aktualisierte `bootimus.efi`, `ipxe.efi` oder `undionly.kpxe`; Bootimus liefert sie automatisch über TFTP und HTTP aus.
+
+**Checkliste**:
+1. Setze in der Boot-Reihenfolge der Firmware den Netzwerk-Boot an die erste und die lokale Festplatte an die zweite Stelle. Die Firmware macht nur dann mit der Festplatte weiter, wenn nach PXE ein weiterer Eintrag folgt.
+2. Stelle unter UEFI sicher, dass die Festplatte einen Boot-Eintrag hat (zum Beispiel `EFI/BOOT/BOOTX64.EFI` oder einen registrierten Windows-Boot-Manager-Eintrag). Manche Firmware bleibt auf einem Setup-Bildschirm stehen, wenn iPXE zurückkehrt und nichts anderes bootfähig ist.
+3. Wenn du statt der mitgelieferten Bootloader einen eigenen iPXE-Build ausgibst, ergänze dieselbe Behandlung im Skript, das `menu.ipxe` chainloadet: Prüfe nach der Rückkehr des Chains `isset ${localboot}` und führe `exit 1` aus.
+
 ### MAC-Adresse nicht erkannt
 
 **Symptome**: Boot-Logs zeigen "unknown" MAC-Adresse
@@ -622,6 +738,33 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 # Oder löschen und neu anlegen
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
+
+## Boot-Statistiken beim nativen TFTP-Boot des Raspberry Pi
+
+Ein Pi, der direkt aus seiner Firmware bootet, fordert nie ein iPXE-Menü oder ein HTTP-Boot-Image an, diese Anfragen können seine Statistik also nicht aktualisieren. So zählst du solche Boots:
+
+1. Registriere den Client per MAC-Adresse und öffne dann **Clients → Edit**.
+2. Trage bei **Native TFTP boot file** den exakten Kernel-Pfad aus dem TFTP-Log ein,
+   zum Beispiel `ec84083c/kernel7.img`. Gib das Verzeichnis mit an, das nur zu diesem Client gehört.
+3. Speichere und boote den Client erneut. **Boot Count**, **Last Boot** und die
+   Zeitleiste der Aktivitäten werden nach Abschluss der Kernel-Übertragung aktualisiert.
+
+Verwende eine Kernel-Datei, nicht `config.txt`, `cmdline.txt` oder eine Firmware-Datei: Diese
+werden womöglich bei der Erkennung angefordert, ohne dass gebootet wird. Eigene Kernel-Dateinamen funktionieren ebenfalls.
+Jeder Anfragepfad kann nur einem Client gehören. Ein gemeinsamer Dateiname im Wurzelverzeichnis
+kann keinen Client identifizieren; richte zuerst ein Verzeichnis pro Seriennummer oder ein anderes
+eindeutiges TFTP-Präfix ein. Das API-Feld heißt `native_tftp_boot_file`; eine leere Zeichenfolge schaltet es ab.
+
+Das funktioniert mit externem DHCP und Relays, weil die MAC nicht aus der Quell-IP oder
+der Seriennummer des Pi abgeleitet wird. Geändert wird nur die Statistik, nicht DHCP, TFTP-Pfade,
+Image-Berechtigungen oder der Passwortschutz. Der Client bleibt **Static**, wenn er
+manuell registriert wurde; dieses Label sagt nichts darüber, ob er gebootet hat.
+
+Ein erfolgreicher Aktivitätseintrag bedeutet, dass **die konfigurierte Datei übertragen wurde**, nicht,
+dass das Betriebssystem gestartet ist. Fehlgeschlagene Übertragungen zählen nicht. Weitere Übertragungen
+innerhalb von 30 Sekunden nach der gezählten werden unterdrückt, auch über Server-Neustarts
+hinweg; ein echter Neustart in diesem Zeitfenster wird ebenfalls unterdrückt, weil TFTP
+keine Kennung für eine Boot-Sitzung hat. Repliken führen ihre eigene Übertragungsstatistik.
 
 ## Nächste Schritte
 

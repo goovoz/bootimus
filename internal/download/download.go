@@ -32,6 +32,8 @@ var (
 	ErrIncomplete = errors.New("the download is incomplete")
 	ErrNoSpace    = errors.New("not enough free disk space")
 	ErrExists     = errors.New("a file with this name already exists")
+	ErrTooLarge   = errors.New("the file is larger than allowed")
+	ErrWebPage    = errors.New("the server sent a web page instead of the file")
 )
 
 type StatusError struct {
@@ -47,10 +49,16 @@ type Options struct {
 	StallTimeout time.Duration
 	UserAgent    string
 	Progress     func(done, total int64)
+<<<<<<< HEAD
 	// [bootimus-fork L1] fork-patch: download-proxy
 	Proxy *url.URL
 	// [bootimus-fork L1] fork-patch: download-resume
 	Resume bool
+=======
+	Limit        int64
+	RefuseHTML   bool
+	Redirect     func(request *http.Request, via []*http.Request) error
+>>>>>>> 27f77f5ee009333a47562489a33f5d346916ad1e
 }
 
 type Result struct {
@@ -152,7 +160,7 @@ func ToFile(ctx context.Context, address, path string, options Options) (result 
 		transport.Proxy = http.ProxyURL(options.Proxy)
 	}
 	defer transport.CloseIdleConnections()
-	response, err := (&http.Client{Transport: transport}).Do(request)
+	response, err := (&http.Client{Transport: transport, CheckRedirect: options.Redirect}).Do(request)
 	if err != nil {
 		return result, err
 	}
@@ -161,6 +169,9 @@ func ToFile(ctx context.Context, address, path string, options Options) (result 
 		return result, &StatusError{Code: response.StatusCode, Status: http.StatusText(response.StatusCode)}
 	}
 	total := response.ContentLength
+	if options.Limit > 0 && total > options.Limit {
+		return result, ErrTooLarge
+	}
 	if err := checkSpace(filepath.Dir(path), total); err != nil {
 		return result, err
 	}
@@ -188,6 +199,12 @@ func ToFile(ctx context.Context, address, path string, options Options) (result 
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
 			watchdog.Reset(stall)
+			if options.RefuseHTML && result.Bytes == 0 && strings.HasPrefix(http.DetectContentType(buffer[:n]), "text/html") {
+				return result, ErrWebPage
+			}
+			if options.Limit > 0 && result.Bytes+int64(n) > options.Limit {
+				return result, ErrTooLarge
+			}
 			if _, err := file.Write(buffer[:n]); err != nil {
 				return result, writeError(err)
 			}

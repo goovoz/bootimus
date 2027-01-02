@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -521,6 +522,10 @@ Chaque ligne indique aussi l'adresse source, le relais (`giaddr`) quand un relai
 
 Si un client n'apparaît jamais sur cette page, ses broadcasts n'atteignent pas du tout Bootimus : vérifie l'interface à laquelle il est lié (`--bind-interface`), les VLAN et la configuration du relais DHCP. S'il apparaît avec une réponse mais ne boote toujours pas, c'est le firmware qui n'accepte pas l'offer ; voir la section suivante.
 
+### Adresse déjà utilisée sur UDP/67
+
+`proxyDHCP: failed to start: listen UDP/67: bind: address already in use` signifie qu'un autre serveur DHCP occupe le port, en général le dnsmasq lancé par libvirt (`virbr0`), le partage de connexion de NetworkManager ou Docker Desktop. Trouve-le avec `ss -lunp 'sport = :67'`. Bootimus lie le socket à une seule interface quand `--bind-interface <nic>` (ou `bind_interface` dans la config, `BOOTIMUS_BIND_INTERFACE` dans l'environnement) est défini, et Linux laisse deux serveurs partager le port quand chacun est lié à une interface différente : fais donc pointer Bootimus vers la carte de ton LAN et laisse l'autre serveur tranquille. Arrêter l'autre serveur (par exemple `virsh net-destroy default`) convient aussi pour un essai rapide.
+
 ### Le client ne reçoit pas d'offer DHCP
 
 ```bash
@@ -569,7 +574,7 @@ docker logs bootimus | grep TFTP
 curl http://192.168.1.10:8080/menu.ipxe
 
 # Check if ISOs are available
-curl -u admin:password http://192.168.1.10:8081/api/images
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.10:8081/api/images
 
 # Verify client has network access to HTTP port
 telnet 192.168.1.10 8080

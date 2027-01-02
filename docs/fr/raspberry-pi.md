@@ -66,9 +66,13 @@ Pour donner à une carte spécifique des fichiers firmware différents ou un `co
 
 Tout ce qui n'est pas surchargé retombe sur les assets embarqués. Le numéro de série est la valeur à 8 chiffres hexa donnée par `cat /proc/cpuinfo` sur le Pi, et il apparaît dans les logs TFTP de Bootimus quand la carte essaie de netbooter pour la première fois.
 
+Si UEFI affiche `00:00:00:00:00:00` pour l'interface réseau, cherche les fichiers device-tree dans le journal TFTP et examine les surcharges globales comme celles propres à la carte. Un ancien `RPI_EFI_4.fd` ou un `config.txt` en surcharge passe avant les fichiers embarqués mis à jour. Gardes-en une copie avant de retirer une surcharge pour un essai.
+
 ## Limitations
 
 - **Ethernet filaire uniquement** — le firmware du Pi ne peut pas netbooter en WiFi.
 - **Les réglages UEFI ne persistent pas.** Le firmware netbooté n'a pas de variable store inscriptible, donc il boote toujours avec les défauts pftf — y compris la limite par défaut de 3 Go de RAM sur Pi 4. Si ton OS a besoin de toute la RAM, construis un `RPI_EFI.fd` avec la limite désactivée et dépose-le comme override.
 - **Le Pi 5 n'est pas supporté** tant que son port EDK2 n'aura pas mûri ; pareil pour toute carte sans firmware UEFI.
 - Les assets sont rafraîchis avec `scripts/build-raspberrypi-assets.sh`, qui épingle et vérifie par checksum les releases UEFI [pftf](https://github.com/pftf/RPi4). Les blobs de boot Broadcom qu'il embarque ne sont licenciés que pour un usage avec des appareils Raspberry Pi (`LICENCE.broadcom.txt` est livré à côté).
+
+Les versions embarquées sont la v1.52 pour le Pi 3 et la v1.53 pour le Pi 4. Le script de build fige chaque famille séparément avec `RPI3_VERSION` / `RPI3_SHA256` et `RPI4_VERSION` / `RPI4_SHA256`.

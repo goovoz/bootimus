@@ -176,7 +176,7 @@ jobs:
       - name: Test against PostgreSQL
         env:
           BOOTIMUS_TEST_POSTGRES_DSN: postgres://bootimus:bootimus@localhost:5432/bootimus?sslmode=disable
-        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/
+        run: go test -count=1 -p 1 ./internal/storage/ ./internal/server/ ./internal/admin/ ./internal/mirror/ ./internal/jobs/ ./internal/configfile/ ./cmd/
 
   docker:
     name: Docker build (no push)
@@ -186,14 +186,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7  # node24
 
+<<<<<<< HEAD
       - uses: docker/setup-buildx-action@v4  # node24
+=======
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+>>>>>>> 27f77f5ee009333a47562489a33f5d346916ad1e
 
       - name: Derive snapshot version
         id: version
         run: echo "version=$(cat VERSION)-snapshot.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Build image
+<<<<<<< HEAD
         uses: docker/build-push-action@v7  # node24
+=======
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+>>>>>>> 27f77f5ee009333a47562489a33f5d346916ad1e
         with:
           context: .
           push: false

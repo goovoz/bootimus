@@ -37,6 +37,7 @@ func detectDistroNameUnified(reader FileSystemReader, isoPath string) string {
 		"ubuntu":          "ubuntu",
 		"debian":          "debian",
 		"arch":            "arch",
+		"omarchy":         "omarchy",
 		"fedora":          "fedora",
 		"centos":          "centos",
 		"rocky":           "rocky",
@@ -231,8 +232,8 @@ func (e *Extractor) detectUbuntuDebianUnified(reader FileSystemReader) (*BootFil
 }
 
 var netbootSources = map[string]string{
-	"debian": "http://ftp.debian.org/debian/dists/trixie/main/installer-%s/current/images/netboot/netboot.tar.gz",
-	"kali":   "http://http.kali.org/dists/kali-rolling/main/installer-%s/current/images/netboot/netboot.tar.gz",
+	"debian": "https://deb.debian.org/debian/dists/trixie/main/installer-%s/current/images/netboot/netboot.tar.gz",
+	"kali":   "https://kali.download/kali/dists/kali-rolling/main/installer-%s/current/images/netboot/netboot.tar.gz",
 }
 
 func resolveNetboot(files *BootFiles) {
@@ -288,6 +289,7 @@ func (e *Extractor) detectArchUnified(reader FileSystemReader) (*BootFiles, erro
 		{"/arch/boot/x86_64/vmlinuz-linux", "/arch/boot/x86_64/initramfs-linux.img", ""},
 		{"/boot/vmlinuz-linux", "/boot/initramfs-linux.img", ""},
 		{"/arch/boot/x86_64/vmlinuz-linux", "/arch/boot/x86_64/archiso.img", ""},
+		{"/arch/boot/x86_64/vmlinuz-linux-omarchy", "/arch/boot/x86_64/initramfs-linux-omarchy.img", ""},
 		{"/boot/vmlinuz-linux-cachyos", "/boot/initramfs-linux-cachyos.img", ""},
 		{"/boot/vmlinuz-linux-zen", "/boot/initramfs-linux-zen.img", ""},
 		{"/boot/vmlinuz-linux-lts", "/boot/initramfs-linux-lts.img", ""},

@@ -168,12 +168,13 @@ func (h *Handler) CancelInstall(w http.ResponseWriter, r *http.Request) {
 }
 
 type installImageOption struct {
-	Filename string               `json:"filename"`
-	Name     string               `json:"name"`
-	System   string               `json:"system"`
-	Distro   string               `json:"distro"`
-	Problem  string               `json:"problem,omitempty"`
-	Editions []unattended.Edition `json:"editions,omitempty"`
+	Filename   string               `json:"filename"`
+	Name       string               `json:"name"`
+	System     string               `json:"system"`
+	Distro     string               `json:"distro"`
+	Problem    string               `json:"problem,omitempty"`
+	Editions   []unattended.Edition `json:"editions,omitempty"`
+	AnswerFile bool                 `json:"answer_file"`
 }
 
 type installMirrorOption struct {
@@ -192,7 +193,7 @@ func (h *Handler) InstallOptions(w http.ResponseWriter, r *http.Request) {
 	for _, image := range images {
 		system := unattended.SystemOf(image.Distro)
 		option := installImageOption{
-			Filename: image.Filename, Name: image.Name, System: system, Distro: image.Distro,
+			Filename: image.Filename, Name: image.Name, System: system, Distro: image.Distro, AnswerFile: unattended.HasAnswerFile(image.Distro),
 		}
 		if err := unattended.CheckImage(image); err != nil {
 			option.Problem = err.Error()

@@ -5,6 +5,7 @@
 ##  目录
 
 - [概述](#概述)
+- [客户端详情页](#客户端详情页)
 - [添加客户端](#添加客户端)
 - [客户端权限](#客户端权限)
 - [公开镜像与私有镜像](#公开镜像与私有镜像)
@@ -13,7 +14,9 @@
 - [下次引导动作](#下次引导动作)
 - [预览客户端的引导菜单](#预览客户端的引导菜单)
 - [从 iSCSI 或 AoE 引导](#从-iscsi-或-aoe-引导)
+- [部署配置](#部署配置)
 - [Wake-on-LAN](#wake-on-lan)
+- [BMC 电源控制](#bmc-电源控制)
 - [远程控制台](#远程控制台)
 - [硬件清单](#硬件清单)
 - [故障排查](#故障排查)
@@ -32,6 +35,7 @@ Bootimus 通过基于 MAC 地址的访问控制来管理哪些客户端可以引
 - **已分配镜像**:当一个客户端有已分配镜像时,它**只看到这些镜像**(而不是完整的公开列表)
 - **显示公开镜像**:当与已分配镜像一起启用时,客户端能看到已分配镜像和公开镜像
 - **下次引导动作**:一次性的引导镜像覆盖,使用后自动清除
+- **引导加载程序集**:此客户端可选的初始引导加载程序覆盖
 - **自动安装变量**:以 `{{VAR.<name>}}` 形式提供给无人值守安装文件的命名值;组变量是默认值,客户端变量覆盖它们(见[无人值守安装](auto-install.md#变量))
 
 ### 客户端自动发现
@@ -54,6 +58,34 @@ Bootimus 通过基于 MAC 地址的访问控制来管理哪些客户端可以引
 - 客户端存储在 PostgreSQL 数据库中
 - 镜像分配使用多对多关系表
 - 大规模部署性能更佳
+
+## 客户端详情页
+
+点击客户端列表中的某一行,会打开该客户端的详情页,而不是编辑表单。该页面可以链接(地址栏中为 `#clients/<mac>`),浏览器的后退按钮会返回列表。
+
+该页面显示:
+
+- **页眉**:名称、MAC 地址、静态或发现、启用状态、注册状态、最近一次无人值守安装的状态、任何待执行的下次引导动作以及客户端组。
+- **操作**:Edit(打开通常的编辑表单)、Make Static、Wake、Next Boot、安装(清除机器并[无人值守安装](auto-install.md#无需编写文件即可安装))、带实时电源状态的 BMC 电源控制、Open Console、Preview Menu、Capture Disk、Deploy Image 和 Delete。只读用户看到的页面不带任何可做更改的按钮。
+- **Overview**:上次引导、引导次数、引导加载程序集、允许的镜像、SAN 目标、自动安装文件、BMC 设置和时间戳。
+- **Provisioning**:客户端组、待执行的下次引导、安装状态和 Kubernetes 集群成员身份,之后是生效的部署配置(客户端自身的,或从组继承的,链接到 Deployment Profiles 标签页)、注册该客户端的注册规则及其发生时间(静态客户端显示 "manually added"),以及一张生效设置表,列出镜像、自动安装文件、SAN 目标、引导加载程序集、公开镜像可见性、首次引导动作和磁盘镜像,并注明每个值的来源:客户端自身、它的配置、组的配置、组或默认值。尚未被任何规则或人工归置的发现客户端,会为管理员提供 **Re-evaluate rules** 按钮,用于重新运行已启用的注册规则。
+- **Activity**:引导、无人值守安装、磁盘镜像任务和硬件清单提交的次数。
+- **Hardware**:最新的硬件清单,带历史视图,高亮显示各次提交之间发生变化的值。
+- **Installs**:无人值守安装记录及其状态和消息。
+- **Timeline**:该客户端的所有已记录事件,按时间从新到旧合并:引导尝试、安装进度、磁盘镜像任务、仍保留在 PXE Debug 记录器中的 proxyDHCP 请求,以及(对管理员)与该客户端相关的审计日志条目。**Load more** 可以继续往前翻。
+
+时间线也可以通过 API 获取:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8081/api/clients/timeline?mac=aa:bb:cc:dd:ee:ff&limit=50"
+
+# 使用上一次响应中的游标获取下一页
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8081/api/clients/timeline?mac=aa:bb:cc:dd:ee:ff&before=2026-10-25T09:00:00Z"
+```
+
+每个条目包含 `time`、`kind`(`boot`、`install`、`disk`、`dhcp` 或 `audit`)、`title`、`detail` 和 `status`(`ok`、`failed`、`pending` 或 `info`)。
 
 ## 添加客户端
 
@@ -92,6 +124,18 @@ Bootimus 接受以下格式的 MAC 地址:
 所有格式都被规范化为小写的冒号分隔形式。
 
 ## 客户端权限
+
+### 选择引导加载程序集
+
+初始 PXE 下载所用的引导加载程序集按以下顺序确定:
+
+1. 客户端的引导加载程序集
+2. 客户端组的引导加载程序集
+3. 全局激活的引导加载程序集
+
+在客户端的编辑对话框中选择一个集,或保留 **Default (global setting)**,即先继承其组的设置,再继承全局设置。
+
+按客户端和按客户端组选择需要使用 Bootimus 内置的 proxyDHCP 服务器,因为它依据 PXE 请求中的 MAC 地址来通告带集名限定的引导文件名。外部 DHCP 服务器仍然通告其静态配置的文件名,因此使用全局激活的集。
 
 ### 为客户端分配镜像
 
@@ -470,9 +514,19 @@ sudo tgtadm --lld iscsi --op bind --mode target --tid 1 -I ALL
 - iPXE 的 `sanboot` 要求 SAN 磁盘上已有引导加载程序;它不会安装任何东西。
 - 只读用户能看到目标,但看不到 CHAP 密码。
 
+## 部署配置
+
+当多个客户端应使用相同的镜像、账户和安装设置、SAN 目标或引导加载程序集时,请把这些设置放进一个部署配置,然后将该配置分配给这些客户端或它们所在的组,而不是逐个填写。客户端自身的设置始终优先于其配置,客户端的配置优先于其组的配置。客户端编辑器会显示最终的 **Effective settings**。优先级、首次引导动作和示例请参见[部署配置指南](deployment-profiles.md);要自动将新发现的机器放入某个组和配置,请参见其中的[自动注册规则](deployment-profiles.md#自动注册规则)一节。
+
 ## Wake-on-LAN
 
 发送一个 WOL magic 包以远程唤醒客户端。与 **Next Boot** 结合使用,可以唤醒一台机器并让它引导到指定镜像。
+
+### 唤醒客户端组
+
+**Wake All (WOL)** 会使用组中保存的广播地址唤醒已启用的成员;如果该字段为空,则使用服务器默认值。单个客户端的 **Wake** 按钮使用服务器默认值,因此如果单独唤醒有效而按组唤醒无效,请检查组的覆盖设置。
+
+Bootimus 会先发送第一个数据包,然后才报告组唤醒已开始。如果这次发送失败,错误会显示在 UI 中,且不会尝试其余成员。否则,其余数据包会按配置的错峰延迟在后台发送。之后的失败请查看服务器的 `ClientGroup wake` 日志条目。发送成功并不能确认机器已经唤醒。
 
 ### 通过 API
 
@@ -485,6 +539,50 @@ curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/client
   -H "Content-Type: application/json" \
   -d '{"broadcast_addr":"192.168.1.255"}'
 ```
+
+## BMC 电源控制
+
+带有基板管理控制器(BMC)的客户端可以从客户端编辑对话框、客户端组批量操作以及计划任务中开机、关机和重启。支持两种协议:
+
+| 协议 | 典型硬件 | 默认端口 | 说明 |
+|---|---|---|---|
+| **Redfish**(默认) | 带 iDRAC、iLO、XClarity、OpenBMC 或其他任何 DMTF Redfish BMC 的服务器 | 443 | HTTPS 加基本认证 |
+| **Intel AMT** | 带 Intel vPro 的商用台式机和迷你主机,例如 Dell OptiPlex Micro 系列 | 16992(TLS 为 16993) | HTTP 摘要认证;须先在固件设置(MEBx)中配置 AMT |
+
+BMC 主机总是按客户端设置,因为每个 BMC 都有自己的地址。协议、端口、用户名、密码和 *Skip TLS verify* 标志可以按客户端设置,也可以从客户端组继承,因此一批相同的机器只需输入一次凭据。
+
+对于 Intel AMT,端口决定传输方式:留空或设为 16992 表示纯 HTTP,设为 16993 表示 TLS。当机器使用其自签名证书时,请勾选 *Skip TLS verify*。
+
+### 电源操作
+
+两种协议使用相同的操作名称:
+
+| 操作 | Redfish | Intel AMT |
+|---|---|---|
+| `On` | On | Power On |
+| `ForceOff` | ForceOff | Power Off (Soft) |
+| `ForceRestart` | ForceRestart | Master Bus Reset |
+| `GracefulShutdown` | GracefulShutdown | Power Off (Soft, Graceful) |
+| `GracefulRestart` | GracefulRestart | Master Bus Reset (Graceful) |
+
+在 Intel AMT 上,只有当机器处于开机状态且操作系统中运行着 [Intel Local Manageability Service](https://github.com/intel/lms) 时,才提供优雅(graceful)操作。Bootimus 会检查机器当前通告的状态,并报告明确的错误,而不是退而执行强制关机。
+
+### 通过 API
+
+```bash
+# 在客户端上设置协议和凭据
+curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients/update?mac=00:11:22:33:44:55" \
+  -H "Content-Type: application/json" \
+  -d '{"bmc_protocol":"amt","ipmi_host":"192.168.1.50","ipmi_username":"admin","ipmi_password":"secret"}'
+
+# 查询电源状态
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/clients/power/status?mac=00:11:22:33:44:55"
+
+# 发送电源操作
+curl -H "Authorization: Bearer $TOKEN" -X POST "http://localhost:8081/api/clients/power?mac=00:11:22:33:44:55&action=On"
+```
+
+`bmc_protocol` 接受 `redfish` 或 `amt`。在客户端上留空表示继承组的协议;各处都为空则表示 Redfish。
 
 ## 远程控制台
 
@@ -557,6 +655,17 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/images?
   -d '{"public":true,"enabled":true}'
 ```
 
+### 从本地磁盘引导后返回菜单或停住
+
+**症状**:选择 **Boot from Local Disk**(或让菜单超时停在它上面)后显示 "Network setup failed"、返回菜单,或者让机器停在固件提示符处,而没有启动磁盘上的操作系统。
+
+**工作原理**:在 UEFI 上,iPXE 无法直接启动本地操作系统,因此 Bootimus 将控制权交还给固件。在 BIOS 客户端上,菜单会先尝试 `sanboot --drive 0x80`,直接启动第一块硬盘。在 UEFI 客户端上,iPXE 以失败状态退出,使固件转到其引导顺序中的下一项。链式加载了引入此行为之前发布的 Bootimus 引导加载程序的客户端,需要更新后的 `bootimus.efi`、`ipxe.efi` 或 `undionly.kpxe`;Bootimus 会通过 TFTP 和 HTTP 自动提供它们。
+
+**检查清单**:
+1. 在固件引导顺序中,把网络引导项排在第一位,本地磁盘排在第二位。只有当 PXE 之后还有其他项时,固件才会继续到磁盘。
+2. 在 UEFI 上,确保磁盘有引导条目(例如 `EFI/BOOT/BOOTX64.EFI` 或已注册的 Windows Boot Manager 条目)。当 iPXE 返回且没有其他可引导项时,某些固件会停在设置界面。
+3. 如果您使用自己的 iPXE 构建而不是内置的引导加载程序,请在链式加载 `menu.ipxe` 的脚本中加入同样的处理:链式加载返回后,检测 `isset ${localboot}` 并执行 `exit 1`。
+
 ### 未检测到 MAC 地址
 
 **症状**:引导日志显示 "unknown" MAC 地址
@@ -626,9 +735,23 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
+## Raspberry Pi 原生 / TFTP 引导统计
+
+直接从固件引导的 Pi 从不请求 iPXE 菜单或 HTTP 引导镜像,因此这些请求无法更新它的统计信息。要统计这类引导:
+
+1. 按 MAC 地址注册客户端,然后打开 **Clients → Edit**。
+2. 将 **Native TFTP boot file** 设为 TFTP 日志中显示的确切内核路径,例如 `ec84083c/kernel7.img`。请包含该客户端独有的目录。
+3. 保存并再次引导该客户端。内核传输完成后,**Boot Count**、**Last Boot** 和活动时间线会更新。
+
+请使用内核文件,而不是 `config.txt`、`cmdline.txt` 或固件文件:这些文件可能在探测过程中被请求,而并未发生引导。自定义内核文件名同样有效。每个请求路径只能属于一个客户端。共享的根目录文件名无法识别客户端;请先配置按序列号区分的目录或其他唯一的 TFTP 前缀。对应的 API 字段是 `native_tftp_boot_file`;空字符串表示禁用。
+
+这种方式适用于外部 DHCP 和中继,因为它不根据源 IP 或 Pi 序列号推断 MAC。它只改变统计信息,不改变 DHCP、TFTP 路径、镜像权限或密码保护。手动注册的客户端保持为 **Static**;该标签并不表示它是否引导过。
+
+成功的活动条目表示**所配置的文件已传输完成**,而不是操作系统已经启动。失败的传输不计数。在已计数的传输之后 30 秒内的后续传输会被忽略,服务器重启后也是如此;由于 TFTP 没有引导会话标识符,在该时间窗口内发生的真正重启也会被忽略。副本保留各自的传输统计。
+
 ## 下一步
 
 -  配置 [镜像管理](images.md) 添加 ISO
 -  使用 [管理控制台](admin.md) 进行管理
 -  设置 [DHCP 配置](dhcp.md) 实现网络引导
--  查看 [引导日志](admin.md#boot-logs) 进行监控
+-  查看 [引导日志](admin.md#引导日志) 进行监控

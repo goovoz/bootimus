@@ -244,6 +244,29 @@ func TestExtractSystemRescueLayout(t *testing.T) {
 	}
 }
 
+func TestExtractOmarchyLayout(t *testing.T) {
+	files := map[string]string{
+		"/arch/boot/x86_64/vmlinuz-linux-t2":            "t2-kernel",
+		"/arch/boot/x86_64/initramfs-linux-t2.img":      "t2-initramfs",
+		"/arch/boot/x86_64/vmlinuz-linux-omarchy":       "omarchy-kernel",
+		"/arch/boot/x86_64/initramfs-linux-omarchy.img": "omarchy-initramfs",
+		"/arch/x86_64/airootfs.sfs":                     "live-system",
+		"/arch/x86_64/omarchy-root.sfs":                 "root-image",
+	}
+
+	bootFiles, _ := extractTestISO(t, "omarchy-4.6.3-x86.iso", files)
+
+	if bootFiles.Distro != "omarchy" {
+		t.Errorf("distro = %q, want omarchy", bootFiles.Distro)
+	}
+	if got := readFileString(t, bootFiles.Kernel); got != "omarchy-kernel" {
+		t.Errorf("extracted kernel content = %q, want the standard Omarchy kernel", got)
+	}
+	if got := readFileString(t, bootFiles.Initrd); got != "omarchy-initramfs" {
+		t.Errorf("extracted initrd content = %q, want the standard Omarchy initramfs", got)
+	}
+}
+
 func TestExtractProxmoxLayout(t *testing.T) {
 	files := map[string]string{
 		"/boot/linux26":    "proxmox-kernel",

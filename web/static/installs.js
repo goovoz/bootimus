@@ -46,7 +46,22 @@ function updateSetupForm() {
     const system = installEl('dp-setup-system');
     if (image?.system) system.value = image.system;
     system.disabled = Boolean(image?.system);
-    document.querySelectorAll('#dp-setup [data-setup-system]').forEach(element => { element.hidden = element.dataset.setupSystem !== system.value; });
+    const proxmox = image?.distro === 'proxmox';
+    document.querySelectorAll('#dp-setup [data-setup-system]').forEach(element => {
+        element.hidden = !element.dataset.setupSystem.split(' ').includes(system.value) || (proxmox && element.hasAttribute('data-setup-not-proxmox'));
+        element.querySelectorAll('input, select, textarea').forEach(field => { field.disabled = element.hidden; });
+    });
+    document.querySelectorAll('#dp-setup-accounts .setup-account').forEach((account, i) => {
+        account.hidden = system.value === 'truenas' && i > 0;
+        account.querySelectorAll('[data-account="password"], [data-account="forget"]').forEach(field => { field.disabled = account.hidden; });
+    });
+    installEl('dp-setup-proxmox-help').hidden = !proxmox;
+    installEl('dp-setup-edit-file').hidden = Boolean(image) && !image.answer_file;
+    const choice = installEl('dp-setup-disk-choice');
+    const only = choice.querySelector('[value="only"]');
+    only.disabled = proxmox;
+    if (proxmox && choice.value === 'only') choice.value = '';
+    if (!proxmox && !choice.value) choice.value = 'only';
     const disk = installEl('dp-setup-disk-choice').value === 'named';
     installEl('dp-setup-disk-group').hidden = !disk;
     installEl('dp-setup-disk').required = disk && method === 'form';
@@ -65,13 +80,13 @@ function accountHTML(account, n) {
         <div class="setup-account" role="group" aria-labelledby="${id}-title">
             <div class="setup-account-heading">
                 <strong id="${id}-title">${escapeHtml(t('setup.account', { n }))}</strong>
-                <button type="button" class="btn btn-sm" data-remove-account aria-label="${escapeHtml(t('setup.account_remove', { n }))}">${escapeHtml(t('drivers.remove'))}</button>
+                <button type="button" class="btn btn-sm" data-remove-account data-setup-system="linux windows" aria-label="${escapeHtml(t('setup.account_remove', { n }))}">${escapeHtml(t('drivers.remove'))}</button>
             </div>
-            <div class="setup-grid">
+            <div class="setup-grid" data-setup-system="linux windows">
                 ${field('username', 'setup.username', account.username, 'required')}
                 ${field('full_name', 'setup.full_name', account.full_name)}
             </div>
-            <div class="form-group checkbox-group">
+            <div class="form-group checkbox-group" data-setup-system="linux windows">
                 <input type="checkbox" id="${id}-admin" data-account="admin" ${account.admin ? 'checked' : ''}>
                 <label for="${id}-admin">${escapeHtml(t('setup.admin'))}</label>
             </div>
@@ -100,14 +115,14 @@ function renderSetupAccounts(accounts) {
 }
 
 function readSetupAccounts() {
+    const system = installEl('dp-setup-system').value;
     return [...document.querySelectorAll('#dp-setup-accounts .setup-account')].map((row, i) => {
         const field = name => row.querySelector(`[data-account="${name}"]`);
         const saved = setupSavedAccounts[i] && !field('forget')?.checked;
-        const windows = installEl('dp-setup-system').value === 'windows';
         return {
             username: field('username').value.trim(), full_name: field('full_name').value.trim(), admin: field('admin').checked,
             password: field('password').value, has_password: Boolean(saved),
-            ssh_keys: windows ? [] : field('ssh_keys').value.split('\n').map(key => key.trim()).filter(Boolean),
+            ssh_keys: system !== 'linux' ? [] : field('ssh_keys').value.split('\n').map(key => key.trim()).filter(Boolean),
         };
     });
 }
@@ -160,15 +175,19 @@ async function fillSetupForm(profile, copy) {
 }
 
 function readSetupForm() {
-    const windows = installEl('dp-setup-system').value === 'windows';
-    const [mirror = '', channel = ''] = windows ? [] : installEl('dp-setup-mirror').value.split('/');
+    const system = installEl('dp-setup-system').value;
+    const windows = system === 'windows';
+    const truenas = system === 'truenas';
+    const proxmox = setupImage()?.distro === 'proxmox';
+    const accounts = truenas ? readSetupAccounts().slice(0, 1).map(account => ({ ...account, username: '', full_name: '', admin: true })) : readSetupAccounts();
+    const [mirror = '', channel = ''] = system !== 'linux' || proxmox ? [] : installEl('dp-setup-mirror').value.split('/');
     return {
-        system: installEl('dp-setup-system').value, accounts: readSetupAccounts(),
+        system, accounts,
         disk_choice: installEl('dp-setup-disk-choice').value, disk: installEl('dp-setup-disk').value.trim(),
-        layout: windows ? 'plain' : installEl('dp-setup-layout').value,
+        layout: system !== 'linux' || proxmox ? 'plain' : installEl('dp-setup-layout').value,
         language: installEl('dp-setup-language').value, keyboard: installEl('dp-setup-keyboard').value, timezone: installEl('dp-setup-timezone').value.trim(),
-        packages: windows ? [] : installLines('dp-setup-packages'), mirror, mirror_channel: channel,
-        commands: installEl('dp-setup-commands').value, edition: windows ? installEl('dp-setup-edition').value.trim() : '',
+        packages: system !== 'linux' ? [] : installLines('dp-setup-packages'), mirror, mirror_channel: channel,
+        commands: truenas ? '' : installEl('dp-setup-commands').value, edition: windows ? installEl('dp-setup-edition').value.trim() : '',
         product_key: windows ? installEl('dp-setup-key').value.trim() : '',
         has_product_key: windows && !installEl('dp-setup-key-saved').hidden && !installEl('dp-setup-key-forget').checked,
     };

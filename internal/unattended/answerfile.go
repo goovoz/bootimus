@@ -40,7 +40,17 @@ type AnswerFile struct {
 	Generated string               `json:"generated"`
 }
 
+func HasAnswerFile(distro string) bool {
+	return SystemOf(distro) != "" && distro != autoinstall.DistroProxmox && distro != autoinstall.DistroTrueNAS
+}
+
 func (o *Orders) AnswerFile(setup *models.InstallSetup, image *models.Image, firmware string) (*AnswerFile, error) {
+	if err := CheckSetupImage(setup, image); err != nil {
+		return nil, err
+	}
+	if !HasAnswerFile(image.Distro) {
+		return nil, fmt.Errorf("%s has no answer file to edit; use its settings in a deployment profile", image.Name)
+	}
 	if setup.System != models.InstallSystemWindows {
 		firmware = ""
 	} else if firmware == "" {

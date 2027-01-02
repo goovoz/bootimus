@@ -37,7 +37,7 @@ function updateAnswerNotes() {
 
 function fillAnswerImages(selected) {
     const locked = answerFile.saved && answerFile.distro;
-    const list = installOptions.images.filter(image => !locked || image.distro === locked);
+    const list = installOptions.images.filter(image => image.answer_file && (!locked || image.distro === locked));
     if (selected && !list.some(image => image.filename === selected)) list.push({ filename: selected, name: selected });
     fillChoices('answer-image', [{ value: '', label: t('answer.image_choose') }, ...list.map(image => ({ value: image.filename, label: image.name }))], selected || '');
 }

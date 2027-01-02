@@ -8,6 +8,7 @@ Complete guide for managing ISO images, extracting boot files, and handling spec
 - [Checksums and Update Notifications](#checksums-and-update-notifications)
 - [Unified Kernel Images (UKI)](#unified-kernel-images-uki)
 - [OpenBSD and NetBSD](#openbsd-and-netbsd)
+- [Omarchy](#omarchy)
 - [Windows driver packs](#windows-driver-packs)
 - [WinPE and Rescue Media](#winpe-and-rescue-media)
 - [Custom Boot Script](#custom-boot-script)
@@ -32,8 +33,10 @@ Complete guide for managing ISO images, extracting boot files, and handling spec
 
 ### Upload via API
 
+Get a token first: [Obtain a Token](authentication.md#obtain-a-token).
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -51,7 +54,7 @@ Download ISOs directly to the server without local upload:
 
 **Via API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
@@ -60,11 +63,11 @@ curl -u admin:password -X POST http://localhost:8081/api/images/download \
   }'
 ```
 
-**NB** The `filename` parameter is optional. When not given, its derived from the `url` parameter.
+The `filename` parameter is optional. Without it, the name comes from the `url` parameter.
 
 **Monitor progress**:
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### Background Jobs
@@ -136,9 +139,9 @@ Every change is saved at once and shows up in the emulator beside the list. All 
 
 **Via API**:
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -155,8 +158,14 @@ If you manually copy ISOs to the data directory (including into subdirectories):
 
 **Via API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
+
+### Images Waiting for Their ISO
+
+After a [configuration import](deployment.md#isos-on-a-new-server), images can exist before their ISO does. The **Images** page lists them above the table with a **Download** button, the path to copy the file to, and **Prepare All**. They stay out of the boot menu until they are ready, and a scan keeps them.
+
+Bootimus remembers the address of each ISO it downloads. Enter or change it under **Download address** in the image properties; user names, passwords and everything after a `?` are removed before it is saved.
 
 ## Unified Kernel Images (UKI)
 
@@ -195,6 +204,17 @@ OpenBSD and NetBSD do not boot from a Linux-style kernel and initrd. Each ships 
 - NetBSD's `pxeboot_ia32.bin` performs its own DHCP exchange after it loads and reads the DHCP `filename` field to decide between NFS and TFTP. Without a `tftp:` prefix there it defaults to NFS, which Bootimus does not provide for this purpose. If the loader reports that it cannot open `boot.cfg` or the kernel, type `boot tftp:bsd/<image>/netbsd-INSTALL.gz` at its prompt, or give NetBSD clients `filename "tftp:boot.cfg";` on your DHCP server. OpenBSD's loaders always use TFTP and need no such step.
 - The per-client association is keyed by IP address, so two clients behind the same NAT address booting different BSD images within 15 minutes would receive the same configuration.
 - Autoinstall for the BSD installers is not wired up yet. The installers can still fetch sets from the extracted ISO tree over HTTP.
+
+## Omarchy
+
+The Omarchy installer reads its packages straight from the ISO, so Bootimus attaches the whole ISO to the machine over the network (NBD) instead of copying it into memory. Download it with **Get Images**, or upload it and extract it. Everything else is set up for you.
+
+- The machine must reach port 10809 on the server. In Docker, publish it with `-p 10809:10809/tcp`.
+- Keep `--nbd-enabled` on and `--nbd-port` at 10809. The installer can't use another port.
+- Secure Boot has to be off, because Omarchy's kernel is not signed by Microsoft.
+- On a replica, the ISO has to be stored on the replica itself.
+
+Bootimus was tested with Omarchy 4.6.3 on a UEFI virtual machine, from the network boot to the finished desktop. If it misbehaves on your hardware, [tell us](https://github.com/garybowers/bootimus/issues).
 
 ## Windows driver packs
 
@@ -295,7 +315,7 @@ Casper-based live ISOs (Ubuntu, Linux Mint and others) are an exception to the f
 
 **Via API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -364,6 +384,8 @@ After extraction, Bootimus automatically selects the optimal boot method:
 
 Some installer ISOs (Debian, Ubuntu Server) don't contain a full OS - they're designed to download packages during installation. For these, Bootimus supports downloading official netboot files.
 
+Debian and Kali netboot files are downloaded over HTTPS and compared with the `SHA256SUMS` file the distribution publishes. If that file can't be fetched or the checksum is different, nothing is unpacked. Built-in boot tools are checked the same way when their project publishes a checksum; the server log names the ones that could not be checked.
+
 ###  Detecting Netboot Requirement
 
 When you extract a Debian or Ubuntu Server installer ISO, Bootimus detects it requires netboot:
@@ -387,7 +409,7 @@ When you extract a Debian or Ubuntu Server installer ISO, Bootimus detects it re
 
 **Via API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -397,7 +419,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot files are official, minimal boot files provided by distributions:
 
 **Debian netboot**:
-- Source: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Source: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Size: ~30MB
 - Contains: `vmlinuz`, `initrd.gz`, installer files
 
@@ -433,7 +455,7 @@ ISO structure:
 │   └── initrd.gz
 ```
 
-**Netboot URL**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot URL**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Boot parameters**: `priority=critical ip=dhcp`
 
@@ -587,6 +609,7 @@ Bootimus releases before v0.1.62 also gave the casper profiles a `fetch=` line. 
 | Distribution | Kernel Extraction | Netboot | Notes |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  Yes |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Yes |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  Yes |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  Yes |  N/A | `/isolinux/vmlinuz` |
 | **Debian (installer)** |  Yes |  Yes | `/install/vmlinuz` + netboot |
@@ -594,7 +617,7 @@ Bootimus releases before v0.1.62 also gave the casper profiles a `fetch=` line. 
 | **Ubuntu Desktop** |  Yes |  No | `/casper/vmlinuz`; full ISO fetch into RAM |
 | **Ubuntu Server** |  Yes |  Yes | `/install/vmlinuz` + netboot |
 | **Pop!_OS** |  Yes |  No | `/casper/vmlinuz` |
-| **TrueNAS SCALE** |  Yes |  No | 25.10.2.1: UEFI QEMU installation and disk boot; full ISO fetch |
+| **TrueNAS SCALE** |  Yes |  No | 25.10.2.1: UEFI QEMU installation (by hand and unattended) and disk boot; full ISO fetch |
 | **Proxmox VE** |  Yes |  No | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** |  Yes |  N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** |  N/A |  N/A | Sanboot |
@@ -654,6 +677,8 @@ For an image extracted before this fix, re-extract it to replace the old Debian 
 /boot/initrd.img
 ```
 
+For unattended installs, see [Install Without Writing a File](auto-install.md#install-without-writing-a-file). The boot menu sends the ISO together with the initrd, and the installer keeps it in memory: Virtual Environment 9.3 needs a machine with 6 GB. Older images may need 8 GB.
+
 ## Troubleshooting
 
 ### Extraction Failed
@@ -695,7 +720,7 @@ sudo umount /mnt
 **Solutions**:
 ```bash
 # Test mirror connectivity
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Check server logs
 docker logs bootimus | grep -i netboot
@@ -714,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **Solution**:
 ```bash
 # Re-extract kernel/initrd
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Or re-scan ISOs
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Live ISO Boot Stops with "No space left on device"
@@ -743,13 +768,13 @@ See [Memory Requirements for Casper Live ISOs](#memory-requirements-for-casper-l
 **Solution**:
 ```bash
 # Check image details
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Verify netboot_required and netboot_url fields
 # If netboot_url is empty, the ISO detection may have failed
 
 # Try re-extracting
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```

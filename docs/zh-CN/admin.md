@@ -2,6 +2,8 @@
 
 使用 Bootimus 管理界面和 REST API 的完整指南。
 
+可选的全局和按镜像引导密码请参见[引导菜单密码](boot-passwords.md)。
+
 ##  目录
 
 - [访问管理面板](#访问管理面板)
@@ -182,8 +184,10 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
+# 注意:`filename` 参数是可选的。未提供时,从 `url` 参数推导。
 
 # Monitor progress
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -234,7 +238,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 - 安装期间从互联网下载软件包
 - 始终获取最新软件包
 
-详见 [Netboot 支持](images.md#netboot-support)。
+详见 [Netboot 支持](images.md#netboot-支持)。
 
 ### 扫描 ISO
 
@@ -464,6 +468,7 @@ GET /api/stats
 | `POST` | `/api/assign-images` | 为客户端分配镜像 |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | 渲染客户端将收到的 iPXE 脚本(无副作用;省略 `mac` 则为匿名菜单) |
 | `GET` / `POST` | `/api/clients/menu-preview/request` | 应答模拟菜单的后续请求(例如密码校验),无副作用。`POST` 在请求体中携带密码,需要管理员和 HTTPS |
+| `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | 单个客户端的合并活动时间线(引导、安装、磁盘镜像任务、proxyDHCP 请求,以及管理员可见的审计条目),最新的在前。将 `next_before` 原样作为经过 URL 编码的 `before` 值传回,即可在时间戳相同的事件间翻页而不遗漏。RFC 3339 时间戳仍可用作不包含端点的时间界限。 |
 
 #### Images
 
@@ -517,6 +522,35 @@ GET /api/stats
 | `GET` | `/api/mirrors/export?name=<name>` | 以预设形式导出的设置 |
 
 工作流程请参阅[软件包镜像指南](package-mirrors.md)。
+
+#### Kubernetes
+
+节点镜像、集群和 Omni 机器的 endpoint 列在 [Kubernetes 指南](kubernetes.md#api)中。
+
+#### Deployment Profiles
+
+| 方法 | 端点 | 说明 |
+|--------|----------|-------------|
+| `GET` | `/api/deployment-profiles` | 列出配置以及使用每个配置的客户端和组的数量 |
+| `POST` | `/api/deployment-profiles` | 创建:`{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
+| `PUT` | `/api/deployment-profiles?id=<id>` | 更新配置 |
+| `DELETE` | `/api/deployment-profiles?id=<id>` | 删除配置并将其从客户端和组中清除 |
+| `GET` | `/api/clients/effective?mac=<MAC>` | 客户端实际生效的设置以及每个值的来源 |
+
+客户端和客户端组在其更新请求体中接受 `profile_id`。参见[部署配置指南](deployment-profiles.md)。
+
+#### Enrolment Rules
+
+| 方法 | 端点 | 说明 |
+|--------|----------|-------------|
+| `GET` | `/api/enrolment-rules` | 按优先级顺序列出规则及匹配次数 |
+| `POST` | `/api/enrolment-rules` | 创建:`{name, priority, enabled, mac_prefix, manufacturer_contains, product_contains, serial_pattern, uuid_prefix, firmware, client_group_id, profile_id, make_static, name_pattern}` |
+| `PUT` | `/api/enrolment-rules?id=<id>` | 更新规则 |
+| `DELETE` | `/api/enrolment-rules?id=<id>` | 删除规则;已由它注册的客户端保留其设置 |
+| `POST` | `/api/enrolment-rules/test` | 用规则请求体对现有客户端试运行 |
+| `POST` | `/api/enrolment-rules/apply` | 对未管理的发现客户端运行所有已启用的规则 |
+
+参见[自动注册规则](deployment-profiles.md#自动注册规则)。
 
 #### Downloads
 

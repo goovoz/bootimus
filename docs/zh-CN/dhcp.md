@@ -75,6 +75,7 @@ services:
       - "69:69/udp"                         # TFTP
       - "8080:8080/tcp"
       - "8081:8081/tcp"
+      - "10809:10809/tcp"
     networks:
       lan:
         ipv4_address: 10.76.42.41
@@ -521,6 +522,10 @@ Set-DhcpServerv4OptionValue -PolicyName "BIOS" -OptionId 67 -Value "undionly.kpx
 
 如果某个客户端从未出现在这个页面上,说明它的广播根本没有到达 Bootimus:请检查所绑定的接口(`--bind-interface`)、VLAN 和 DHCP 中继配置。如果它出现了并且有回复却仍然无法引导,说明固件没有接受该 offer;见下一节。
 
+### UDP/67 地址已被占用
+
+`proxyDHCP: failed to start: listen UDP/67: bind: address already in use` 表示另一个 DHCP 服务器占用了该端口,通常是 libvirt 运行的 dnsmasq(`virbr0`)、NetworkManager 的连接共享或 Docker Desktop。用 `ss -lunp 'sport = :67'` 找到它。设置了 `--bind-interface <nic>`(配置文件中的 `bind_interface`,环境变量 `BOOTIMUS_BIND_INTERFACE`)时,Bootimus 会将套接字绑定到单个接口;当两个服务器各自绑定到不同接口时,Linux 允许它们共享该端口,因此请让 Bootimus 指向您的局域网网卡,另一个服务器保持不动。停掉另一个服务器(例如 `virsh net-destroy default`)也可用于快速测试。
+
 ### 客户端未收到 DHCP Offer
 
 ```bash
@@ -577,7 +582,7 @@ proxyDHCP 事件日志（`GET /api/proxydhcp/events`，或管理台的 proxyDHCP
 curl http://192.168.1.10:8080/menu.ipxe
 
 # Check if ISOs are available
-curl -u admin:password http://192.168.1.10:8081/api/images
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.10:8081/api/images
 
 # Verify client has network access to HTTP port
 telnet 192.168.1.10 8080

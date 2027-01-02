@@ -56,6 +56,9 @@ var generators = map[string]generator{
 	"centos":  {models.InstallSystemLinux, autoinstall.TypeKickstart},
 	"arch":    {models.InstallSystemLinux, autoinstall.TypeScript},
 	"windows": {models.InstallSystemWindows, autoinstall.TypeAutounattend},
+
+	autoinstall.DistroProxmox: {models.InstallSystemLinux, autoinstall.TypeProxmox},
+	autoinstall.DistroTrueNAS: {models.InstallSystemTrueNAS, autoinstall.TypeScript},
 }
 
 func SystemOf(distro string) string {
@@ -83,13 +86,28 @@ func (m Machine) Document(name string) (string, error) {
 	if m.Setup == nil || m.Setup.System != g.system {
 		return "", fmt.Errorf("this profile is not for %s", m.Distro)
 	}
+	if !m.Masked {
+		for _, account := range m.Setup.Accounts {
+			if account.PasswordMissing {
+				return "", fmt.Errorf("the password for %s is not on this server; enter it in the deployment profile", account.Username)
+			}
+		}
+	}
 	m.expand()
 	if name == DocumentAnswer {
 		return m.answer(g.answerType)
 	}
-	if g.system == models.InstallSystemWindows {
+	switch {
+	case g.system == models.InstallSystemTrueNAS:
+		return "", ErrNoDocument
+	case g.system == models.InstallSystemWindows:
 		if name == DocumentLogon {
 			return m.logonScript(), nil
+		}
+		return "", ErrNoDocument
+	case m.Distro == autoinstall.DistroProxmox:
+		if name == DocumentFinish {
+			return m.firstBootScript(), nil
 		}
 		return "", ErrNoDocument
 	}
@@ -112,7 +130,12 @@ func (m Machine) answer(kind string) (string, error) {
 		return debianAnswer(m)
 	case autoinstall.TypeKickstart:
 		return kickstartAnswer(m)
+	case autoinstall.TypeProxmox:
+		return proxmoxAnswer(m)
 	case autoinstall.TypeScript:
+		if m.Distro == autoinstall.DistroTrueNAS {
+			return trueNASAnswer(m)
+		}
 		return archAnswer(m)
 	}
 	return windowsAnswer(m)

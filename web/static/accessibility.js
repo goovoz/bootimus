@@ -136,7 +136,8 @@ function headingFor(el) {
     let scope = el;
     while ((scope = scope.parentElement && scope.parentElement.closest('details, [role="tabpanel"], .modal-content, .card, .tab-content'))) {
         const headings = [...scope.querySelectorAll('h2, h3, h4, summary')].filter(heading =>
-            heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+            heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+            && (heading.closest('section')?.contains(el) ?? true));
         if (headings.length) return headings[headings.length - 1].textContent.trim().replace(/\s+/g, ' ');
     }
     return '';
@@ -509,7 +510,7 @@ function showFieldError(input, message) {
 
 function announceFilterResults(input) {
     const scope = input.closest('.modal-content, .card') || document.body;
-    const rows = [...scope.querySelectorAll('tbody tr:not(.tr-group), .api-row, .get-iso-row')].filter(isShown);
+    const rows = [...scope.querySelectorAll('tbody tr:not(.tr-group), .api-row, .get-iso-row, .node-pick')].filter(isShown);
     announce(t('ui.filter_results', { n: rows.length }));
 }
 

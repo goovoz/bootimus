@@ -38,10 +38,12 @@ En el primario no cambia nada más allá de crear un token para cada réplica:
 1. Abre **Users** → **API Tokens** y crea un token con el nombre de la sede.
 2. Elige el ámbito:
    - `read` basta para clientes, imágenes, grupos, destinos SAN, el tema, los perfiles personalizados, las herramientas y los archivos personalizados.
-   - `admin` sincroniza además los **archivos de auto-instalación** y las contraseñas BMC y CHAP. Con un token `read` esas contraseñas llegan redactadas y la réplica conserva lo que ya tiene.
+   - `admin` sincroniza además los **archivos de auto-instalación**, los scripts guardados en imágenes, las contraseñas BMC y CHAP y los verificadores de las contraseñas de arranque. Usa este ámbito si algún menú de arranque o imagen necesita protección con contraseña. Con un token `read`, los arranques ya protegidos conservan su última política sincronizada; los nuevos arranques protegidos no se pueden desbloquear en la réplica.
 3. Copia el secreto `btk_...`; se muestra una sola vez.
 
-Sirve la interfaz de administración del primario por HTTPS (`--admin-tls`, consulta la [guía de despliegue](deployment.md#proteger-la-interfaz-admin)) para que el token no viaje en texto claro.
+Usa una dirección `https` para el primario. Con HTTP sin cifrar, el token y todo lo que se sincroniza se puede leer en la red, y la réplica escribe un aviso en el log al arrancar.
+
+Sirve la interfaz de administración del primario por HTTPS (`--admin-tls`, consulta la [guía de despliegue](deployment.md#proteger-la-interfaz-admin)). Una réplica solo acepta verificadores de contraseñas de arranque por HTTPS con la validación normal de certificados; instala un certificado en el que confíe el host de la réplica. Además, cada réplica necesita su propio listener HTTPS de administración con un certificado en el que confíen sus clientes de arranque, ya que estos envían las contraseñas a esa réplica.
 
 ## Configurar una réplica
 
@@ -76,9 +78,9 @@ Activa `--proxy-dhcp` en la réplica si la sucursal no tiene un servidor DHCP co
 |--------------------------------|--------------------------------------|
 | Clientes (nombre, grupo, imágenes permitidas, ajustes BMC, archivo de auto-instalación, destino SAN) | Logs de arranque, contadores de arranque y horas del último arranque |
 | Grupos de clientes | Inventario de hardware |
-| Imágenes y grupos de imágenes (metadatos, método de arranque, parámetros de arranque, selección WinPE) | Acciones de siguiente arranque y Wake-on-LAN |
+| Imágenes y grupos de imágenes (metadatos, método de arranque, parámetros de arranque, selección WinPE, política de contraseñas de arranque) | Acciones de siguiente arranque y Wake-on-LAN |
 | Destinos SAN | Clientes descubiertos que solo han arrancado en la sucursal |
-| Tema y organización del menú de arranque | Callbacks y estado de instalación |
+| Tema y organización del menú de arranque y política de contraseñas de arranque | Callbacks y estado de instalación |
 | Perfiles de distro personalizados | Usuarios, tokens de API y el registro de auditoría |
 | Herramientas de arranque activadas y sus archivos | Tareas programadas y webhooks |
 | Archivos de auto-instalación (solo con token admin) | Clústeres Kubernetes e inscripción de nodos |
@@ -86,6 +88,10 @@ Activa `--proxy-dhcp` en la réplica si la sucursal no tiene un servidor DHCP co
 | El nombre del conjunto de cargadores de arranque activo (los archivos del conjunto ya deben existir en la réplica) | Archivos de conjuntos de cargadores personalizados |
 
 Las filas que desaparecen del primario se eliminan de la réplica, con una excepción: los clientes descubiertos en la sucursal y nunca promovidos en el primario se dejan como están. Las acciones de siguiente arranque no se reflejan deliberadamente, porque una acción de un solo uso consumida en la sucursal se volvería a aplicar en la siguiente sincronización.
+
+Con un token admin, los verificadores de arranque protegido se sincronizan a través de un endpoint HTTPS aparte. Las APIs ordinarias de imágenes y tema nunca los devuelven. Cada verificador debe coincidir con la revisión de la política y la hora de actualización de su imagen o tema correspondiente antes de que la réplica guarde cualquiera de los dos campos. Los cambios y las retiradas de contraseñas llegan a una sede en su siguiente sincronización correcta. Si el primario no está disponible en absoluto, la réplica conserva su última protección sincronizada. Si observa una política protegida más reciente pero no puede obtener un verificador que corresponda, bloquea ese arranque hasta que se complete una sincronización. Una fuente no disponible, incoherente o no compatible se notifica como un fallo de sincronización. Los primarios antiguos sin el endpoint de verificadores no pueden suministrar arranques protegidos a una réplica actualizada; las réplicas antiguas mantienen su comportamiento de fallo en modo cerrado y hay que actualizarlas para poder desbloquearlos.
+
+Las copias de seguridad y las instantáneas de la base de datos de una réplica contienen los mismos verificadores de contraseñas que el primario. Restringe el acceso a ellas en consecuencia.
 
 ## Servir ISOs localmente o desde el primario
 
@@ -104,7 +110,7 @@ Si una descarga falla, esa imagen recurre a la URL del primario hasta la siguien
 
 ## Cuando el primario no es accesible
 
-La réplica sigue sirviendo su último estado bueno. La sincronización se marca como fallida, el aviso muestra el error y los tipos posteriores de esa ejecución se omiten en lugar de aplicarse a medias. En una ejecución fallida no se elimina nada en local. La sincronización se reanuda automáticamente cuando el primario vuelve a responder.
+La réplica sigue sirviendo su último estado bueno mientras el primario no sea accesible. La sincronización se marca como fallida y el aviso muestra el error. Una revisión protegida recién observada sin un verificador válido se bloquea. Un fallo en la sincronización de imágenes también aplaza las actualizaciones del menú, así que un paso fallido de la protección global a la de imagen no puede dejar la imagen expuesta. Quitar una contraseña espera a su verificador correspondiente. Los cambios hechos en el primario mientras la WAN está caída solo surten efecto en una sede tras una sincronización correcta. La sincronización se reanuda automáticamente cuando el primario vuelve a responder.
 
 ## Monitorización
 
@@ -123,4 +129,4 @@ curl -X POST -H "Authorization: Bearer $TOKEN" https://branch:8081/api/replica/s
 curl -H "Authorization: Bearer $TOKEN" https://hq:8081/api/sync/manifest
 ```
 
-El primario expone `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` y `GET /api/sync/asset?kind=iso|tool|file` para las réplicas; los tres aceptan tokens de ámbito read.
+El primario expone `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` y `GET /api/sync/asset?kind=iso|tool|file` para las réplicas; los tres aceptan tokens de ámbito read. `GET /api/sync/boot-verifiers` requiere un token de ámbito admin y HTTPS. Su respuesta contiene verificadores de contraseñas y debe tratarse como información sensible; va marcada con `Cache-Control: no-store`.

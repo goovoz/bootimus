@@ -48,6 +48,8 @@ type AccountForm struct {
 	SSHKeys     []string `json:"ssh_keys"`
 	Password    string   `json:"password,omitempty"`
 	HasPassword bool     `json:"has_password"`
+
+	AllowMissingPassword bool `json:"-"`
 }
 
 type Form struct {
@@ -93,14 +95,17 @@ func (f *Form) Setup(previous *models.InstallSetup, vault *Vault) (*models.Insta
 		Language: strings.TrimSpace(f.Language), Keyboard: strings.TrimSpace(f.Keyboard), Timezone: strings.TrimSpace(f.Timezone),
 		Commands: strings.ReplaceAll(f.Commands, "\r\n", "\n"),
 	}
-	if setup.System != models.InstallSystemLinux && setup.System != models.InstallSystemWindows {
-		return nil, fmt.Errorf("system must be %s or %s", models.InstallSystemLinux, models.InstallSystemWindows)
+	if !slices.Contains([]string{models.InstallSystemLinux, models.InstallSystemWindows, models.InstallSystemTrueNAS}, setup.System) {
+		return nil, fmt.Errorf("system must be %s, %s or %s", models.InstallSystemLinux, models.InstallSystemWindows, models.InstallSystemTrueNAS)
 	}
 	if previous != nil && previous.System != setup.System {
 		previous = nil
 	}
 	if err := f.applyDisk(setup); err != nil {
 		return nil, err
+	}
+	if setup.System == models.InstallSystemTrueNAS {
+		return setup, f.applyTrueNAS(setup, previous, vault)
 	}
 	if err := checkRegion(setup); err != nil {
 		return nil, err
@@ -147,6 +152,17 @@ func CheckDisk(system, disk string) error {
 	}
 	if !linuxDisk.MatchString(disk) || strings.Contains(disk, "..") {
 		return errors.New("a Linux disk is a device path, such as /dev/sda or /dev/disk/by-id/...")
+	}
+	return nil
+}
+
+func CheckSetupImage(setup *models.InstallSetup, image *models.Image) error {
+	system := SystemOf(image.Distro)
+	if system == "" {
+		return fmt.Errorf("profiles cannot install %s yet; use your own auto-install file", image.Name)
+	}
+	if system != setup.System {
+		return fmt.Errorf("%s is a %s image, but these install settings are for %s", image.Name, system, setup.System)
 	}
 	return nil
 }
@@ -267,7 +283,7 @@ func (a AccountForm) account(system string, previous *models.InstallSetup, vault
 		return account, err
 	}
 	if system == models.InstallSystemWindows {
-		if !account.HasPassword() {
+		if !account.HasPassword() && !account.PasswordMissing {
 			return account, fmt.Errorf("enter a password for %s", account.Username)
 		}
 		return account, nil
@@ -285,7 +301,7 @@ func (a AccountForm) account(system string, previous *models.InstallSetup, vault
 	if len(account.SSHKeys) > maxKeys {
 		return account, fmt.Errorf("%s has more than %d SSH keys", account.Username, maxKeys)
 	}
-	if !account.HasPassword() && len(account.SSHKeys) == 0 {
+	if !account.HasPassword() && !account.PasswordMissing && len(account.SSHKeys) == 0 {
 		return account, fmt.Errorf("give %s a password or an SSH key", account.Username)
 	}
 	return account, nil
@@ -304,6 +320,10 @@ func (a AccountForm) applyPassword(account *models.InstallAccount, system string
 				}
 			}
 		}
+		if a.AllowMissingPassword {
+			account.PasswordMissing = true
+			return nil
+		}
 		return fmt.Errorf("enter the password for %s again", account.Username)
 	}
 	if len(a.Password) > maxPassword {
@@ -313,7 +333,7 @@ func (a AccountForm) applyPassword(account *models.InstallAccount, system string
 		return fmt.Errorf("the password for %s contains a character that cannot be typed", account.Username)
 	}
 	var err error
-	if system == models.InstallSystemWindows {
+	if system != models.InstallSystemLinux {
 		account.SealedPassword, err = vault.Seal(a.Password)
 	} else {
 		account.PasswordHash, err = HashPassword(a.Password)

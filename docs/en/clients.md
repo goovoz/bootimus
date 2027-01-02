@@ -739,13 +739,6 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT "http://localhost:8081/api/clients
 curl -H "Authorization: Bearer $TOKEN" -X DELETE "http://localhost:8081/api/clients?mac=00:11:22:33:44:55"
 ```
 
-## Next Steps
-
--  Configure [Image Management](images.md) to add ISOs
--  Use [Admin Console](admin.md) for management
--  Set up [DHCP Configuration](dhcp.md) for network booting
--  View [Boot Logs](admin.md#boot-logs) for monitoring
-
 ## Native Raspberry Pi / TFTP boot statistics
 
 A Pi booting directly from its firmware never requests an iPXE menu or HTTP boot
@@ -773,3 +766,10 @@ that the OS started. Failed transfers do not count. Further transfers within
 30 seconds of the counted transfer are suppressed, including across server
 restarts; a genuine reboot inside that window is also suppressed because TFTP
 has no boot-session identifier. Replicas keep their own transfer statistics.
+
+## Next Steps
+
+-  Configure [Image Management](images.md) to add ISOs
+-  Use [Admin Console](admin.md) for management
+-  Set up [DHCP Configuration](dhcp.md) for network booting
+-  View [Boot Logs](admin.md#boot-logs) for monitoring

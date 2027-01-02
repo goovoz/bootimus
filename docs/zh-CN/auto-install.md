@@ -1,12 +1,13 @@
 # 无人值守安装指南
 
-跨 Windows、Ubuntu、Debian、Red Hat 系列发行版、openSUSE、Fedora CoreOS、Flatcar 和 Proxmox VE 运行无人值守安装。配置文件丢进去一次,挂到镜像上,之后每次 PXE 引导都能在不按一次键的情况下完成安装。
+跨 Windows、Ubuntu、Debian、Red Hat 系列发行版、openSUSE、Fedora CoreOS、Flatcar、Proxmox 和 TrueNAS 运行无人值守安装。配置文件丢进去一次,挂到镜像上,之后每次 PXE 引导都能在不按一次键的情况下完成安装。
 
 ## 目录
 
 - [概述](#概述)
 - [无需编写文件即可安装](#无需编写文件即可安装)
 - [编辑完整文件](#编辑完整文件)
+- [引导时选择 Windows 应答文件](#引导时选择-windows-应答文件)
 - [支持的格式](#支持的格式)
 - [文件库](#文件库)
 - [挂载文件](#挂载文件)
@@ -36,7 +37,7 @@ Bootimus 通过 HTTP 在无人值守安装端点上提供渲染后的文件。Li
 
 ## 无需编写文件即可安装
 
-安装 Ubuntu、Debian、Fedora、Rocky、AlmaLinux、CentOS Stream、Arch Linux 或 Windows 时,无需应答文件。在[部署配置](../en/deployment-profiles.md)中描述机器,Bootimus 会生成该文件。
+安装 Ubuntu、Debian、Fedora、Rocky、AlmaLinux、CentOS Stream、Arch Linux、Windows、Proxmox 或 TrueNAS 时,无需应答文件。在[部署配置](../en/deployment-profiles.md)中描述机器,Bootimus 会生成该文件。
 
 1. 打开 **Clients** → **Deployment Profiles** → **Add Deployment Profile**,选择**在此填写设置**。
 2. 添加一个或多个账户,每个账户可使用密码、SSH 密钥或两者。选择磁盘、语言、键盘、时区、额外软件包、[软件包镜像](package-mirrors.md)以及收尾命令。需要变体时,**复制**会连同已保存的密码一起复制配置。
@@ -54,7 +55,11 @@ bootimus install cancel 12
 
 **Windows 产品密钥。** 留空则使用 ISO 自带的安装密钥。它会安装你选择的版本,但不会激活 Windows;请在安装后自行激活。
 
-**密码。** 对于 Linux,Bootimus 只保存哈希。Windows 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 密码和产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
+**密码。** 对于 Linux,Bootimus 只保存哈希。Windows 和 TrueNAS 需要密码本身,因此会用 `data/secrets.key` 中的密钥加密保存。两者都不会再次显示。备份不包含该密钥:在新服务器上恢复后,请重新输入 Windows 和 TrueNAS 的密码以及产品密钥,或自行复制该文件。机器通过未加密的 HTTP 获取设置,且仅在安装未结束时可以获取:请使用可信的启动网络,并优先使用 SSH 密钥。只有 SSH 密钥而没有密码的管理员可以免密码使用 `sudo`。
+
+**Proxmox**(Virtual Environment、Backup Server 和 Mail Gateway)。第一个管理员的密码同时也是 `root` 的密码。管理员使用 realm **Linux PAM** 登录 Virtual Environment 和 Backup Server 的网页界面;在 Mail Gateway 中请以 `root` 登录。机器有多块磁盘时,Proxmox 安装程序无法停下,因此请选择第一块磁盘(会跳过 USB 设备)或指定一块磁盘。系统安装在 ext4 上,并把从 DHCP 获得的地址保留为固定地址。它在首次从自己的磁盘启动时回报,因此届时必须仍能访问 Bootimus。如需 ZFS 或其他网络设置,请编写[自己的应答文件](#proxmox-ve-应答文件)。Virtual Environment 9.3 已在 6 GB 内存的机器上完整测试;Backup Server 和 Mail Gateway 使用相同的安装程序,但尚未测试。
+
+**TrueNAS。** 只有一个账户 `truenas_admin`,密码至少 6 个字符。请选择系统磁盘;时区、用户、存储池和共享等其他设置请之后在 TrueNAS 中完成。如果另一块磁盘上已有 TrueNAS 系统,安装会停止,不会擦除任何内容。整个 ISO 都保存在内存中,因此机器需要 8 GB 内存。已用 TrueNAS 25.10.2.1 测试。
 
 **开始之前。** 先提取镜像的启动文件。Debian 还需要 **netboot 文件**,Windows 需要 [SMB 和 Patch SMB](#windows-注意事项)。如果 Windows 镜像包含多个版本,请在配置中指定一个。Arch Linux 不能以这种方式安装到 LVM。Ubuntu 会把整个 ISO 载入内存,因此机器的内存必须大于 ISO 的大小(参见[镜像](images.md))。请在主服务器上下达安装;[副本](multi-site.md)不会执行安装。
 
@@ -66,7 +71,7 @@ bootimus install cancel 12
 2. 打开 **原始文件** 查看结果,并添加表单未涵盖的内容。
 3. 保存。将文件挂载到镜像、组、客户端或配置,参见[挂载文件](#挂载文件)。
 
-以后更改设置时,你的修改会保留。如果你和设置更改了相同的行,Bootimus 会同时显示两者并询问保留哪一个。你上传或自己编写的文件只能在 **原始文件** 中打开。在部署配置中,**编辑完整文件** 会把其设置转换为文件,并改用该文件。
+以后更改设置时,你的修改会保留。如果你和设置更改了相同的行,Bootimus 会同时显示两者并询问保留哪一个。你上传或自己编写的文件只能在 **原始文件** 中打开。在部署配置中,**编辑完整文件** 会把其设置转换为文件,并改用该文件。Proxmox 和 TrueNAS 不在此列表中。请使用部署配置中的设置安装它们;对于 Proxmox,也可以编写[自己的文件](#proxmox-ve-应答文件)。
 
 ```bash
 bootimus install file web-servers --save web.cfg
@@ -76,6 +81,24 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 **密码。** 文件包含安装程序所需的内容:Linux 为密码哈希,Windows 为可读取的密码和产品密钥。Bootimus 会在列表中标记这些文件。只要文件处于挂载状态,机器无需登录即可获取,因此网络中的任何人都能读取。配置中的安装设置只在安装进行期间提供;如果不需要编辑文件,请优先使用它们。
 
 **在另一台服务器上。** 保存的设置由 `data/secrets.key` 保护。没有该密钥时文件仍可使用,但只能在 **原始文件** 中编辑。
+
+## 引导时选择 Windows 应答文件
+
+要为一个 Windows ISO 提供多种配置:
+
+1. 在 **Auto-Install** 中添加 XML 应答文件。
+2. 打开镜像属性,选择 **Auto-Install**,在 **Windows answer files offered at boot** 下勾选文件。
+3. 选择 **保存属性**。此后在 iPXE 中选择该镜像会打开应答文件菜单。
+
+现有的默认文件仍然可选,包括客户端、组和部署配置的覆盖。选择其他文件只对本次引导生效,不会更改任何已保存的默认值。占位符和安装回调的工作方式与之前相同。
+
+客户端和客户端组的编辑表单中有同样的复选框列表。非空的客户端列表会替换组和镜像的列表;否则组列表优先于镜像列表。空列表表示继承。如果任何级别都没有列表,现有的自动行为保持不变。
+
+配置了列表后,会等待明确的选择,包括下次引导动作和部署配置引导。没有超时。按 Escape 或选择 **Back to boot menu** 可取消;缺失或已撤下的备选文件会使引导停止,而不是加载另一个配置。菜单密码和镜像密码仍在选择器之前生效。
+
+此功能要求使用 Windows 内核/wimboot 引导,每个列表最多提供 32 个 XML 文件。它不会给 `boot.wim` 打补丁,也不会更改 SMB 回退文件。Windows SMB 启动使用由 wimboot 注入的所选文件;自定义 WinPE 启动过程也必须读取这个注入的 `AutoUnattend.xml`。使用该选择器前请先升级副本。
+
+镜像、客户端和客户端组 API 接受 `auto_install_choices`,即由文件库路径组成的数组,例如 `["windows/desktop.xml", "windows/kiosk.xml"]`。发送 `[]` 可清空列表。引导请求携带一个不透明的 `choice` 标识符,并对照当前列表进行检查;它们无法选择任意的文件库路径。
 
 ## 支持的格式
 
@@ -103,7 +126,7 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 | `autoyast` | `autoyast=<url>` | `application/xml` |
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal`(Fedora CoreOS)或 `flatcar.first_boot=1 ignition.config.url=<url>`(Flatcar) | `application/json` |
-| `proxmox` | 无(安装程序自行获取应答文件,见 [Proxmox VE](#proxmox-ve-应答文件)) | `application/toml` |
+| `proxmox` | `proxmox-start-auto-installer`(Bootimus 会把应答文件的地址写入 ISO,见 [Proxmox VE](#proxmox-ve-应答文件)) | `application/toml` |
 | `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | 无 | `text/plain` |
 
@@ -192,7 +215,7 @@ Served auto-install script for ubuntu-24.04-live-server-amd64.iso \
 
 | 占位符 | 替换为 |
 |-------|---------------|
-| `{{MAC}}` | 客户端 MAC 地址(小写,冒号分隔);对 Proxmox VE 而言,是安装程序请求中第一个匹配到已知客户端的接口 MAC,若无匹配则为列出的第一个接口 |
+| `{{MAC}}` | 客户端 MAC 地址(小写,冒号分隔) |
 | `{{CLIENT_NAME}}` | Clients 表中的友好名称 |
 | `{{HOSTNAME}}` | 同 `{{CLIENT_NAME}}`(在配置中更清晰的别名) |
 | `{{INSTALL_HOSTNAME}}` | 转换为有效主机名的客户端名称;没有名称时为 `host-` 加 MAC 地址末尾 |
@@ -279,7 +302,7 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/autoinstall-fi
 
 每个占位符都会先被替换为无害的占位值,因此 `hostname: {{HOSTNAME}}` 可以通过,尽管单独的 `{{HOSTNAME}}` 本身不是有效的 YAML。校验失败返回 `400`,附带解析器的消息以及(解析器提供时的)行号;编辑器会在内容下方内联显示,并提供 **仍然保存**,供你比解析器更清楚的情况使用(例如一个故意写成片段的文件)。通过 API,在保存请求体中传 `"force": true`,或在上传时以 multipart 字段传 `force=true`,即可跳过检查。
 
-替换发生在无人值守安装端点上,因此对所有格式都生效。Windows 的 `autounattend.xml` 同样会按正在引导的客户端渲染,因为 wimboot 在引导时正是从该端点获取它(见 [Windows 注意事项](#windows-注意事项));只有那里描述的未渲染 SMB 回退副本会绕过替换。
+替换发生在无人值守安装端点上,因此对所有格式都生效。Windows 的 `autounattend.xml` 同样会按正在引导的客户端渲染,因为 wimboot 在引导时正是从该端点获取它(见 [Windows 注意事项](#windows-注意事项))。含占位符的模板绝不会作为共享的 SMB 回退文件暂存。
 
 ## 示例
 
@@ -434,21 +457,11 @@ Agama 只认 `inst.auto`;如果你的 Leap 16 或 Tumbleweed 介质引导的是 
 
 ### Proxmox VE (应答文件)
 
-Proxmox VE 从 `answer.toml` 安装([自动化安装](https://pve.proxmox.com/wiki/Automated_Installation))。原版安装程序不会从内核命令行读取应答文件的 URL,因此必须先用 `proxmox-auto-install-assistant` 对 ISO 做一次准备,让它通过 HTTP 从 Bootimus 获取应答文件:
+Proxmox Virtual Environment、Backup Server 和 Mail Gateway 通过 `answer.toml` 安装([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation))。直接使用下载的原始 ISO 即可。当机器有应答文件时,Bootimus 会在发送 ISO 的同时加入该文件的地址,并启动自动安装程序。服务器上的 ISO 不会改变。您自己用 `proxmox-auto-install-assistant` 制作的 ISO 也可以使用。
 
-1. 在任意 Debian 或 Proxmox 主机上安装 `proxmox-auto-install-assistant` 并重新制作 ISO,把获取 URL 指向 Bootimus 无人值守安装端点上你即将上传的文件名:
+1. 在 **Images** 中添加 ISO,并提取其引导文件。
 
-   ```bash
-   proxmox-auto-install-assistant prepare-iso proxmox-ve_9.1-1.iso \
-     --fetch-from http \
-     --url "http://<server>:8080/autoinstall/proxmox-ve_9.1-1-auto-from-http.iso"
-   ```
-
-   该助手会在源文件旁边写出 `proxmox-ve_9.1-1-auto-from-http.iso`。URL 中必须包含你上传的 ISO 的文件名,所以两者要保持一致。
-
-2. 通过 **Images** 上传重新制作的 ISO。`proxmox` profile 会提取 `/boot/linux26` 和 `/boot/initrd.img`,引导菜单则把 ISO 本身作为第二个 initrd(`proxmox.iso`)加载,这正是官方 iPXE 流程提供安装介质的方式。
-
-3. 创建 `data/autoinstall/proxmox/answer.toml` 并把它挂载到镜像、客户端或组:
+2. 创建 `data/autoinstall/proxmox/answer.toml` 并把它挂载到镜像、客户端或组:
 
    ```toml
    [global]
@@ -472,9 +485,7 @@ Proxmox VE 从 `answer.toml` 安装([自动化安装](https://pve.proxmox.com/wi
    url = "{{CALLBACK_URL}}"
    ```
 
-引导时,安装程序会把一份描述该机器的 JSON(产品、ISO 版本、DMI 数据,以及带有各接口 `link` 和 `mac` 的 `network_interfaces`)以 `POST` 发送到该 URL。Bootimus 读取其中的接口 MAC,按第一个匹配到已知客户端的 MAC 解析客户端(否则回退到镜像默认值),渲染挂载的 `.toml` 并以 `application/toml` 返回。`{{MAC}}` 即匹配到的那个 MAC。`[post-installation-webhook]` 段让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,从而把该客户端的安装记录转为 `completed`。
-
-此类型不会向内核命令行添加任何内容。上游已有人请求增加 `proxmox-answer=<url>` 内核参数([Proxmox bug 8219](https://bugzilla.proxmox.com/show_bug.cgi?id=8219)),但尚未发布;一旦发布,重新制作 ISO 的步骤就不再需要了。
+引导时,安装程序会把机器的 JSON 描述以 `POST` 发送到该地址。地址中包含机器引导时使用的 MAC 地址,因此 Bootimus 能找到正确的文件,填入占位符,并以 `application/toml` 返回。您自己制作的 ISO,其 URL 中可能没有 MAC 地址。此时 Bootimus 使用描述中第一个与已知客户端匹配的网络接口;如果都不匹配,则使用镜像自身的文件。`[post-installation-webhook]` 部分会让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,使该客户端的安装记录变为 `completed`。
 
 ## 不支持的发行版
 
@@ -561,7 +572,7 @@ autoinstall:
 
 ### Talos 和 Flatcar 节点
 
-通过 **Kubernetes** 标签页注册的 Kubernetes 节点已经通过机器配置流程以及 `node.install_started` / `node.install_completed` 事件进行报告。它们不需要回调。
+通过 **Kubernetes** 标签页注册的 Kubernetes 节点已经通过机器配置流程以及 `node.install_started` / `node.install_completed` 事件进行报告。它们不需要回调。请参阅 [Kubernetes 指南](kubernetes.md)。
 
 ### 查询历史
 
@@ -575,16 +586,20 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/installs?limit
 
 ## Windows 注意事项
 
+SMB 共享名包含完整 ISO 文件名的哈希值,用于区分标点、大小写和长名称。从使用不带哈希的共享名的版本升级后,请在引导每个 Windows 镜像之前对它执行 **Images → Patch SMB**。这会更新内嵌在 `boot.wim` 中的共享路径;镜像属性会将旧补丁标记为需要重新打补丁。
+
 Windows 镜像通过 [wimboot](https://ipxe.org/wimboot) 引导,它会把 iPXE 脚本中每个额外的 `initrd` 文件注入 WinPE 的 RAM 盘。Bootimus 借此按客户端分发无人值守安装文件:
 
 1. 当正在引导的客户端解析到某个 autounattend 文件时(按常规的[解析顺序](#解析顺序):客户端、然后客户端组、然后镜像),生成的 iPXE 引导段会在 `boot.wim` 之前加入 `initrd http://<server>:<port>/autoinstall/<iso>?mac=<mac> AutoUnattend.xml`。
 2. 无人值守安装端点用该客户端的占位符渲染文件,与 Linux 安装程序完全一致。
 3. wimboot 把文件放在 WinPE 内的 `X:\Windows\System32\AutoUnattend.xml`。
-4. 打过补丁的 `startnet.cmd` 在那里找到它,并以 `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml` 启动 Setup。
+4. 打过补丁的 `startnet.cmd` 会将该路径记录到 `HKLM\SYSTEM\Setup\UnattendFile`,供在 WinPE 中查找应答文件的脚本使用,然后启动 `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`。
 
 由于文件是按客户端解析和渲染的,按客户端和按客户端组的覆盖以及 `{{HOSTNAME}}` 之类的占位符在 Windows 上和其他地方一样有效。引导参数仍会传给 wimboot;请避免 `rawwim`,它会关闭文件注入。
 
-**SMB 回退。** 当为一个在镜像级别挂载了 autounattend 文件的镜像打补丁 `boot.wim` 时,Bootimus 还会把该文件以未渲染的形式作为 `AutoUnattend.xml` 暂存到该镜像的 SMB 共享上。只有当 wimboot 没有注入任何文件时,例如客户端通过 Bootimus iPXE 菜单之外的其他途径引导了打过补丁的 `boot.wim`,`startnet.cmd` 才会把它复制到 `X:\AutoUnattend.xml`。该回退没有占位符替换,也没有按客户端或按客户端组的覆盖:其中的占位符会原样传给 Setup。
+**SMB 回退。** 只有当镜像的应答文件不含任何占位符时,打补丁操作才会将其作为 `AutoUnattend.xml` 暂存到该镜像的 SMB 共享上。只有在 wimboot 没有注入应答文件时,`startnet.cmd` 才使用这份静态副本。`{{HOSTNAME}}` 或 `{{VAR.role}}` 之类的模板必须经由按客户端的端点提供;重新打补丁会删除任何旧的共享副本。禁用或清除镜像的应答文件,也会在下次打补丁时删除旧副本。
+
+升级后,请对现有的 Windows SMB 镜像执行一次 **Images → Patch SMB**,以更新 `startnet.cmd` 并删除旧的模板副本。之后对模板的修改会在下次引导时生效,无需重新打补丁。静态回退文件的更改仍然需要重新打补丁。
 
 如果任何级别都没有挂载 autounattend 文件,Setup 会和以前一样以交互模式运行。
 
@@ -652,10 +667,10 @@ curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/clients?
 GET  /autoinstall/<image-filename>?mac=<mac>             # preseed, kickstart, autoyast, agama, ignition
 GET  /autoinstall/<image-filename>/mac/<mac>/user-data   # Ubuntu autoinstall
 GET  /autoinstall/<image-filename>/mac/<mac>/meta-data   # Ubuntu autoinstall
-POST /autoinstall/<image-filename>                       # Proxmox VE (JSON system information in the body)
+POST /autoinstall/<image-filename>?mac=<mac>             # Proxmox VE (JSON system information in the body)
 ```
 
-引导菜单会用客户端的 MAC 地址构造这些 URL,以便按客户端覆盖能正确解析;对于 Ubuntu,cloud-init 会自行追加 `user-data` 和 `meta-data`。Proxmox 安装程序并不知道 Bootimus 用哪个 MAC 引导了它,所以它会以 `POST` 发送自己的网络接口,由 Bootimus 与 Clients 表进行匹配。不带 MAC 地址或其他形式的 `GET` 请求(例如 `/autoinstall/<image-filename>/user-data`)会返回 404。
+引导菜单会用客户端的 MAC 地址构造这些 URL,以便按客户端覆盖能正确解析;对于 Ubuntu,cloud-init 会自行追加 `user-data` 和 `meta-data`。Proxmox 安装程序还会以 `POST` 发送自己的网络接口;当 URL 中没有 MAC 地址时,Bootimus 会把它们与 Clients 表进行匹配。不带 MAC 地址或其他形式的 `GET` 请求(例如 `/autoinstall/<image-filename>/user-data`)会返回 404。
 
 ## 故障排查
 
@@ -667,7 +682,7 @@ POST /autoinstall/<image-filename>                       # Proxmox VE (JSON syst
 
 `{{HOSTNAME}}` 在已安装系统中显示为字面字符串,意味着文件在替换运行之前就被分发了 — 通常是因为客户端仅通过 IP 启动而请求未携带 `mac` 查询参数。确认引导菜单生成的 URL 形如 `/autoinstall/<iso>?mac=<mac>` 或 `/autoinstall/<iso>/mac/<mac>/`。
 
-在 Windows 上,占位符按字面输出意味着 Setup 使用了 SMB 共享上暂存的未渲染副本,而不是 wimboot 注入的文件。预览该客户端的引导菜单(见[预览客户端的引导菜单](clients.md#previewing-a-clients-boot-menu)),检查 Windows 段中是否包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行,并确认镜像的引导参数中没有 `rawwim`。
+在 Windows 上,占位符按字面输出意味着 Setup 使用了 SMB 共享上暂存的未渲染副本,而不是 wimboot 注入的文件。只有旧版本修补过的共享中才会留有此类副本；镜像属性中的 **Re-patch SMB** 会将其删除。预览该客户端的引导菜单(见[预览客户端的引导菜单](clients.md#预览客户端的引导菜单)),检查 Windows 段中是否包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行,并确认镜像的引导参数中没有 `rawwim`。
 
 `{{VAR.<name>}}` 保持字面值,意味着客户端及其组都没有定义该变量,或者名称拼写不同(名称区分大小写)。每个未解析的占位符都会在分发文件时记录到日志,编辑器的 **预览** 也会在引导前针对所选客户端列出它们。
 
@@ -683,14 +698,14 @@ Served auto-install script for ... (source: client:..., type: ..., size: ...)
 
 ### Proxmox 安装程序提示无法获取应答文件
 
-重新制作的 ISO 会从 `prepare-iso` 烧录进去的精确 URL 获取文件。请检查该 URL 中的文件名与上传的 ISO 一致(重新制作后再重命名 ISO 会导致失效)、客户端能访问 8080 端口,以及解析链的某个层级挂载了 `.toml` 文件。服务器日志会显示该 `POST` 和解析到的来源;`400` 表示请求体中没有 `network_interfaces`,这说明安装程序版本非常老。
+请检查客户端能否访问 HTTP 端口(默认 8080),以及解析链的某个层级是否挂载了 `.toml` 文件,或者该机器是否有未结束的安装。服务器日志会显示该请求和使用的来源。如果 ISO 是您自己制作的,其 URL 中的文件名必须与上传的 ISO 一致。`400` 表示 URL 中没有 MAC 地址,并且请求中没有 `network_interfaces`。
 
 ### Windows Setup 交互式运行
 
 - 正在引导的客户端必须能解析到一个 autounattend 文件:把它挂载到镜像(镜像属性 → Auto-Install)、客户端或其所属客户端组。
 - 预览该客户端的引导菜单,确认 Windows 段包含 `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` 这一行。若没有,说明该 MAC 没有解析到任何 autounattend 文件。
 - 确保镜像的引导参数中没有 `rawwim`;它会阻止 wimboot 向 WinPE 注入文件。
-- 升级 Bootimus 后重新打补丁 `boot.wim`,让 `startnet.cmd` 知道去查找注入的文件:**Images** → **Patch SMB**(或下次启动时会自动重新打补丁)。
+- 升级 Bootimus 后重新打补丁 `boot.wim`,让 `startnet.cmd` 知道去查找注入的文件:**Images** → **Patch SMB**。
 - 确认 SMB 共享在客户端可达(在 WinPE 中执行 `net view \\<server>`);安装程序本身仍来自共享。
 
 ### "AutoUnattend.xml neither injected by wimboot nor staged on the share, running interactive setup"

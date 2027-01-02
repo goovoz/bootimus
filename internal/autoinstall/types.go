@@ -25,6 +25,7 @@ const (
 	DistroArch     = "arch"
 	DistroOpenSUSE = "opensuse"
 	DistroProxmox  = "proxmox"
+	DistroTrueNAS  = "truenas-scale"
 	DistroFlatcar  = "flatcar"
 )
 

@@ -23,6 +23,7 @@ export const docsNav: DocSection[] = [
     items: [
       { slug: 'dhcp',           title: 'DHCP',           description: 'proxyDHCP and external DHCP server config (ISC, Dnsmasq, MikroTik, etc.).' },
       { slug: 'secure-boot',    title: 'Secure Boot',    description: 'Netboot UEFI Secure Boot machines with the built-in signed bootloader chain.' },
+      { slug: 'custom-ipxe',    title: 'Custom iPXE',    description: 'Build iPXE loaders with HTTPS and your own certificate trust.' },
       { slug: 'raspberry-pi',   title: 'Raspberry Pi',   description: 'SD-card-free netboot for Pi 3 and Pi 4 boards via the embedded UEFI firmware.' },
       { slug: 'authentication', title: 'Authentication', description: 'JWT, LDAP/Active Directory, OIDC, two-factor, API tokens.' },
     ],
@@ -32,8 +33,10 @@ export const docsNav: DocSection[] = [
     items: [
       { slug: 'admin',           title: 'Admin Console',   description: 'Web UI tour and REST API reference.' },
       { slug: 'images',          title: 'Image Management', description: 'Upload ISOs, extract kernels, netboot support.' },
+      { slug: 'boot-passwords',  title: 'Boot Menu Passwords', description: 'Password protection for the boot menu and for single images.' },
       { slug: 'clients',         title: 'Client Management', description: 'MAC ACLs, auto-discovery, next boot, WoL, SAN boot, remote console.' },
       { slug: 'disk-imaging',    title: 'Disk Imaging',      description: 'Capture a client disk with Clonezilla and deploy it to one client or a group.' },
+      { slug: 'kubernetes',      title: 'Kubernetes',        description: 'Boot machines into Sidero Omni from a PXE link, or into your own Talos and Flatcar clusters.' },
       { slug: 'package-mirrors', title: 'Package Mirrors',   description: 'Local pacman, apt and rpm repositories with snapshots, held-back updates and rollback.' },
       { slug: 'deployment-profiles', title: 'Deployment Profiles', description: 'Profiles that bundle image, auto-install, SAN and bootloader settings, and rules that enrol new machines into them.' },
       { slug: 'auto-install',    title: 'Auto-Install',     description: 'Unattended Windows / Ubuntu / Debian / kickstart installs.' },

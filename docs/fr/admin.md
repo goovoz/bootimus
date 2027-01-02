@@ -2,6 +2,8 @@
 
 Guide complet pour utiliser l'interface d'administration Bootimus et son API REST.
 
+Pour les mots de passe de démarrage facultatifs, globaux ou par image, voir les [mots de passe du menu de démarrage](boot-passwords.md).
+
 ##  Table des matières
 
 - [Accès au panneau d'administration](#accès-au-panneau-dadministration)
@@ -182,8 +184,10 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
+# NB Le paramètre `filename` est facultatif. Quand il n'est pas fourni, il est déduit du paramètre `url`.
 
 # Monitor progress
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
@@ -234,7 +238,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/
 - L'installeur télécharge les paquets depuis internet pendant l'installation
 - Toujours les paquets à jour
 
-Voir [Support netboot](images.md#netboot-support) pour plus de détails.
+Voir [Support netboot](images.md#support-netboot) pour plus de détails.
 
 ### Scanner les ISOs
 
@@ -464,6 +468,7 @@ GET /api/stats
 | `POST` | `/api/assign-images` | Assigne des images à un client |
 | `GET` | `/api/clients/menu-preview?mac=<MAC>` | Génère le script iPXE qu'un client recevrait (sans effet de bord ; omets `mac` pour le menu anonyme) |
 | `GET` / `POST` | `/api/clients/menu-preview/request` | Répond à une requête suivante du menu émulé, comme la vérification d'un mot de passe, sans effet de bord. `POST` transmet les mots de passe dans son corps et demande un administrateur et HTTPS |
+| `GET` | `/api/clients/timeline?mac=<MAC>&limit=50&before=<cursor>` | Chronologie d'activité fusionnée d'un client (démarrages, installations, tâches d'imagerie disque, requêtes proxyDHCP et, pour les administrateurs, entrées d'audit), des plus récentes aux plus anciennes. Renvoie `next_before` tel quel, encodé pour l'URL, comme valeur de `before` pour parcourir les horodatages identiques sans sauter d'événements. Les horodatages RFC 3339 restent acceptés comme bornes temporelles exclusives. |
 
 #### Images
 
@@ -517,6 +522,35 @@ Voir le [guide d'imagerie disque](disk-imaging.md) pour le déroulement.
 | `GET` | `/api/mirrors/export?name=<name>` | Les réglages sous forme de préréglage |
 
 Voir le [guide des miroirs de paquets](package-mirrors.md) pour le déroulement.
+
+#### Kubernetes
+
+Images de nœud, clusters et machines Omni : les endpoints sont listés dans le [guide Kubernetes](kubernetes.md#api).
+
+#### Profils de déploiement
+
+| Méthode | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/deployment-profiles` | Liste les profils avec le nombre de clients et de groupes qui utilisent chacun |
+| `POST` | `/api/deployment-profiles` | Crée : `{name, description, image_filename, auto_install_file, san_target_id, boot_from_san, bootloader_set, disk_image_id, first_boot_action, show_public_images, setup}` |
+| `PUT` | `/api/deployment-profiles?id=<id>` | Met à jour un profil |
+| `DELETE` | `/api/deployment-profiles?id=<id>` | Supprime un profil et le retire des clients et des groupes |
+| `GET` | `/api/clients/effective?mac=<MAC>` | Les réglages en vigueur pour un client et la source de chaque valeur |
+
+Les clients et les groupes de clients acceptent `profile_id` dans le corps de leurs mises à jour. Voir le [guide des profils de déploiement](deployment-profiles.md).
+
+#### Règles d'inscription
+
+| Méthode | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/enrolment-rules` | Liste les règles par ordre de priorité avec le nombre de correspondances |
+| `POST` | `/api/enrolment-rules` | Crée : `{name, priority, enabled, mac_prefix, manufacturer_contains, product_contains, serial_pattern, uuid_prefix, firmware, client_group_id, profile_id, make_static, name_pattern}` |
+| `PUT` | `/api/enrolment-rules?id=<id>` | Met à jour une règle |
+| `DELETE` | `/api/enrolment-rules?id=<id>` | Supprime une règle ; les clients qu'elle a inscrits gardent leurs réglages |
+| `POST` | `/api/enrolment-rules/test` | Simule le corps d'une règle sur les clients existants |
+| `POST` | `/api/enrolment-rules/apply` | Exécute toutes les règles activées sur les clients découverts non gérés |
+
+Voir les [règles d'inscription automatique](deployment-profiles.md#règles-dinscription-automatique).
 
 #### Téléchargements
 

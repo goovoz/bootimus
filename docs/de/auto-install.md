@@ -1,12 +1,13 @@
 # Auto-Install-Leitfaden
 
-Unbeaufsichtigte Installationen für Windows, Ubuntu, Debian, die Red-Hat-Familie, openSUSE, Fedora CoreOS, Flatcar und Proxmox VE. Einmal eine Config-Datei reinwerfen, an ein Image anhängen — und jeder PXE-Boot zieht die Installation ohne einen einzigen Tastendruck durch.
+Unbeaufsichtigte Installationen für Windows, Ubuntu, Debian, die Red-Hat-Familie, openSUSE, Fedora CoreOS, Flatcar, Proxmox und TrueNAS. Einmal eine Config-Datei reinwerfen, an ein Image anhängen — und jeder PXE-Boot zieht die Installation ohne einen einzigen Tastendruck durch.
 
 ## Inhaltsverzeichnis
 
 - [Überblick](#überblick)
 - [Installieren ohne eigene Datei](#installieren-ohne-eigene-datei)
 - [Die ganze Datei bearbeiten](#die-ganze-datei-bearbeiten)
+- [Windows-Answer-Datei beim Booten wählen](#windows-answer-datei-beim-booten-wählen)
 - [Unterstützte Formate](#unterstützte-formate)
 - [Die Dateibibliothek](#die-dateibibliothek)
 - [Dateien anhängen](#dateien-anhängen)
@@ -36,7 +37,7 @@ Bootimus liefert die gerenderte Datei über HTTP am Auto-Install-Endpunkt aus. L
 
 ## Installieren ohne eigene Datei
 
-Für Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux und Windows brauchst du keine Answer-Datei. Beschreibe den Rechner in einem [Bereitstellungsprofil](../en/deployment-profiles.md), und Bootimus schreibt die Datei.
+Für Ubuntu, Debian, Fedora, Rocky, AlmaLinux, CentOS Stream, Arch Linux, Windows, Proxmox und TrueNAS brauchst du keine Answer-Datei. Beschreibe den Rechner in einem [Bereitstellungsprofil](deployment-profiles.md), und Bootimus schreibt die Datei.
 
 1. Öffne **Clients** → **Deployment Profiles** → **Add Deployment Profile** und wähle **Einstellungen hier ausfüllen**.
 2. Lege ein oder mehrere Konten an, jeweils mit Passwort, SSH-Schlüsseln oder beidem. Wähle Festplatte, Sprache, Tastatur, Zeitzone, zusätzliche Pakete, einen [Paketspiegel](package-mirrors.md) und Befehle für den Schluss. **Duplizieren** kopiert ein Profil samt gespeicherter Passwörter, wenn du eine Variante brauchst.
@@ -54,9 +55,13 @@ bootimus install cancel 12
 
 **Windows-Produktschlüssel.** Lass das Feld leer, um den Setup-Schlüssel aus der ISO zu verwenden. Er installiert die gewählte Edition, aktiviert Windows aber nicht; das machst du danach.
 
-**Passwörter.** Für Linux speichert Bootimus nur einen Hash. Windows braucht das Passwort selbst; es wird mit einem Schlüssel in `data/secrets.key` verschlüsselt gespeichert. Beides wird nie wieder angezeigt. Backups enthalten diesen Schlüssel nicht: Gib nach dem Wiederherstellen auf einem neuen Server Windows-Passwörter und Produktschlüssel neu ein oder kopiere die Datei selbst. Rechner holen ihre Einstellungen über unverschlüsseltes HTTP, und nur solange ihre Installation offen ist: Nutze ein Boot-Netzwerk, dem du vertraust, und möglichst SSH-Schlüssel. Ein Administrator mit SSH-Schlüssel und ohne Passwort kann `sudo` ohne Passwort verwenden.
+**Passwörter.** Für Linux speichert Bootimus nur einen Hash. Windows und TrueNAS brauchen das Passwort selbst; es wird mit einem Schlüssel in `data/secrets.key` verschlüsselt gespeichert. Beides wird nie wieder angezeigt. Backups enthalten diesen Schlüssel nicht: Gib nach dem Wiederherstellen auf einem neuen Server Passwörter für Windows und TrueNAS sowie Produktschlüssel neu ein oder kopiere die Datei selbst. Rechner holen ihre Einstellungen über unverschlüsseltes HTTP, und nur solange ihre Installation offen ist: Nutze ein Boot-Netzwerk, dem du vertraust, und möglichst SSH-Schlüssel. Ein Administrator mit SSH-Schlüssel und ohne Passwort kann `sudo` ohne Passwort verwenden.
 
-**Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Ubuntu lädt seine ganze ISO in den Arbeitsspeicher; der Rechner braucht also mehr Speicher, als die ISO groß ist (siehe [Images](images.md)). Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
+**Proxmox** (Virtual Environment, Backup Server und Mail Gateway). Das Passwort des ersten Administrators gilt auch für `root`. Administratoren melden sich in der Weboberfläche von Virtual Environment und Backup Server mit dem Realm **Linux PAM** an; in Mail Gateway meldest du dich als `root` an. Das Proxmox-Installationsprogramm kann bei mehreren Festplatten nicht anhalten. Wähle deshalb die erste Festplatte, wobei USB-Laufwerke übersprungen werden, oder nenne eine. Das System wird auf ext4 installiert und behält die Adresse aus DHCP als feste Adresse. Es meldet sich beim ersten Start von der eigenen Festplatte zurück und muss Bootimus dann noch erreichen. Für ZFS oder andere Netzwerkeinstellungen schreibst du [eine eigene Answer-Datei](#proxmox-ve-answer-datei). Virtual Environment 9.3 wurde auf einem Rechner mit 6 GB Arbeitsspeicher vollständig getestet; Backup Server und Mail Gateway nutzen dasselbe Installationsprogramm, wurden aber nicht getestet.
+
+**TrueNAS.** Es gibt ein Konto, `truenas_admin`, mit einem Passwort von mindestens 6 Zeichen. Wähle die Festplatte für das System; alles andere, etwa Zeitzone, Benutzer, Pools und Freigaben, stellst du danach in TrueNAS ein. Die Installation hält an, ohne etwas zu löschen, wenn auf einer anderen Festplatte schon ein TrueNAS-System liegt. Die gesamte ISO bleibt im Arbeitsspeicher, gib dem Rechner also 8 GB. Getestet mit TrueNAS 25.10.2.1.
+
+**Vorbereitung.** Extrahiere die Boot-Dateien des Images. Debian braucht außerdem seine **Netboot-Dateien**, Windows braucht [SMB und Patch SMB](#windows-hinweise). Enthält ein Windows-Image mehrere Editionen, nenne eine im Profil. Arch Linux lässt sich so nicht auf LVM installieren. Ubuntu lädt seine ganze ISO in den Arbeitsspeicher; der Rechner braucht also mehr Speicher, als die ISO groß ist (siehe [Speicherbedarf von Casper-Live-ISOs](images.md#speicherbedarf-von-casper-live-isos)). Starte Installationen auf dem Hauptserver; eine [Replik](multi-site.md) führt sie nicht aus.
 
 ## Die ganze Datei bearbeiten
 
@@ -66,7 +71,7 @@ bootimus install cancel 12
 2. Öffne **Rohdatei**, sieh dir das Ergebnis an und ergänze, was das Formular nicht abdeckt.
 3. Speichere. Hänge die Datei an ein Image, eine Gruppe, einen Client oder ein Profil, siehe [Dateien anhängen](#dateien-anhängen).
 
-Deine Änderungen bleiben, wenn du später die Einstellungen änderst. Habt ihr dieselben Zeilen geändert, zeigt Bootimus beides und fragt, was bleiben soll. Hochgeladene oder selbst geschriebene Dateien öffnen sich nur als **Rohdatei**. Im Bereitstellungsprofil macht **Ganze Datei bearbeiten** aus den Einstellungen eine Datei und nutzt dann diese.
+Deine Änderungen bleiben, wenn du später die Einstellungen änderst. Habt ihr dieselben Zeilen geändert, zeigt Bootimus beides und fragt, was bleiben soll. Hochgeladene oder selbst geschriebene Dateien öffnen sich nur als **Rohdatei**. Im Bereitstellungsprofil macht **Ganze Datei bearbeiten** aus den Einstellungen eine Datei und nutzt dann diese. Proxmox und TrueNAS fehlen in dieser Liste. Installiere sie mit den Einstellungen in einem Bereitstellungsprofil, oder schreibe für Proxmox [eine eigene Datei](#proxmox-ve-answer-datei).
 
 ```bash
 bootimus install file web-servers --save web.cfg
@@ -76,6 +81,24 @@ bootimus install file desktops --image win11.iso --firmware bios --output autoun
 **Passwörter.** Die Datei enthält, was der Installer braucht: Passwort-Hashes für Linux, lesbare Passwörter und Produktschlüssel für Windows. Bootimus markiert solche Dateien in der Liste. Rechner rufen sie ohne Anmeldung ab, solange sie angehängt sind, also kann sie jeder im Netzwerk lesen. Einstellungen in einem Profil werden nur ausgegeben, solange eine Installation offen ist; nimm sie, wenn du die Datei nicht bearbeiten musst.
 
 **Auf einem anderen Server.** Die gespeicherten Einstellungen sind mit `data/secrets.key` geschützt. Ohne diesen Schlüssel funktioniert die Datei weiter, lässt sich aber nur als **Rohdatei** bearbeiten.
+
+## Windows-Answer-Datei beim Booten wählen
+
+So bietest du mehrere Konfigurationen für eine Windows-ISO an:
+
+1. Füge die XML-Answer-Dateien unter **Auto-Install** hinzu.
+2. Öffne die Eigenschaften des Images, wähle **Auto-Install** und hake die Dateien unter **Windows answer files offered at boot** an.
+3. Wähle **Eigenschaften speichern**. Wählt man dieses Image jetzt in iPXE, öffnet sich ein Menü mit den Answer-Dateien.
+
+Der bisherige Standard bleibt verfügbar, einschließlich der Overrides von Client, Gruppe und Bereitstellungsprofil. Die Wahl einer anderen Datei gilt nur für diesen Boot; sie ändert keinen gespeicherten Standard. Platzhalter und Install-Callbacks funktionieren wie bisher.
+
+Die Bearbeitungsformulare für Clients und Client-Gruppen haben dieselbe Checkbox-Liste. Eine nicht leere Liste am Client ersetzt die Listen von Gruppe und Image; andernfalls hat die Liste der Gruppe Vorrang vor der des Images. Leere Listen erben. Gibt es auf keiner Ebene eine Liste, bleibt das bisherige automatische Verhalten unverändert.
+
+Eine konfigurierte Liste wartet auf eine ausdrückliche Wahl, auch bei Next-Boot-Aktionen und Boots über Bereitstellungsprofile. Sie hat keinen Timeout. Escape oder **Back to boot menu** bricht ab; fehlt eine Alternative oder wurde sie zurückgezogen, stoppt der Boot, statt eine andere Konfiguration zu laden. Menü- und Image-Passwörter greifen weiterhin vor der Auswahl.
+
+Das setzt den Windows-Boot über Kernel/wimboot voraus und bietet bis zu 32 XML-Dateien pro Liste an. `boot.wim` wird dabei nicht gepatcht und die SMB-Fallback-Datei nicht geändert. Der Windows-Start über SMB verwendet die gewählte, von wimboot injizierte Datei; ein eigener WinPE-Start muss ebenfalls diese injizierte `AutoUnattend.xml` lesen. Aktualisiere die Repliken, bevor du die Auswahl verwendest.
+
+Die APIs für Images, Clients und Client-Gruppen akzeptieren `auto_install_choices`, ein Array von Bibliothekspfaden wie `["windows/desktop.xml", "windows/kiosk.xml"]`. Sende `[]`, um eine Liste zu leeren. Boot-Anfragen tragen eine undurchsichtige Kennung `choice`, die gegen die aktuelle Liste geprüft wird; sie können keinen beliebigen Bibliothekspfad auswählen.
 
 ## Unterstützte Formate
 
@@ -103,7 +126,7 @@ Der Typ wird aus der Datei-Endung und dem Distro-Verzeichnis abgeleitet, in dem 
 | `autoyast` | `autoyast=<url>` | `application/xml` |
 | `agama` | `inst.auto=<url>` | `application/json` |
 | `ignition` | `ignition.config.url=<url> ignition.firstboot ignition.platform.id=metal` (Fedora CoreOS) oder `flatcar.first_boot=1 ignition.config.url=<url>` (Flatcar) | `application/json` |
-| `proxmox` | keiner (der Installer holt die Answer-Datei selbst, siehe [Proxmox VE](#proxmox-ve-answer-datei)) | `application/toml` |
+| `proxmox` | `proxmox-start-auto-installer` (Bootimus trägt die Adresse der Answer-Datei in die ISO ein, siehe [Proxmox VE](#proxmox-ve-answer-datei)) | `application/toml` |
 | `script` | `script=<url>` | `text/x-shellscript` |
 | `generic` | keiner | `text/plain` |
 
@@ -192,7 +215,7 @@ Diese Tokens werden beim Ausliefern pro Client ersetzt:
 
 | Token | Wird ersetzt durch |
 |-------|---------------|
-| `{{MAC}}` | Client-MAC-Adresse (lowercase, mit Doppelpunkten); bei Proxmox VE die erste Interface-MAC aus dem Request des Installers, die zu einem bekannten Client passt, sonst das erste aufgeführte Interface |
+| `{{MAC}}` | Client-MAC-Adresse (lowercase, mit Doppelpunkten) |
 | `{{CLIENT_NAME}}` | Anzeigename aus der Clients-Tabelle |
 | `{{HOSTNAME}}` | Wie `{{CLIENT_NAME}}` (Alias zur Klarheit in Configs) |
 | `{{INSTALL_HOSTNAME}}` | Client-Name in einer als Hostname gültigen Form, oder `host-` und das Ende der MAC-Adresse, wenn es keinen gibt |
@@ -279,7 +302,7 @@ Wenn eine Datei aus dem Editor gespeichert oder hochgeladen wird, prüft Bootimu
 
 Jeder Platzhalter wird zuerst durch einen harmlosen Dummy-Wert ersetzt, sodass `hostname: {{HOSTNAME}}` durchgeht, obwohl ein nacktes `{{HOSTNAME}}` für sich kein gültiges YAML ist. Ein Fehlschlag antwortet mit `400`, der Meldung des Parsers und — wo der Parser sie liefert — der Zeilennummer; der Editor zeigt sie inline unter dem Inhalt und bietet **Trotzdem speichern** für die Fälle, in denen du es besser weißt als der Parser (etwa eine Datei, die absichtlich ein Fragment ist). Über die API übergibst du `"force": true` im Save-Body oder `force=true` als Multipart-Feld beim Upload, um die Prüfung zu überspringen.
 
-Die Substitution passiert am Auto-Install-Endpunkt und gilt damit für jedes Format. Auch Windows-`autounattend.xml` wird für den bootenden Client gerendert, weil wimboot sie beim Boot von genau diesem Endpunkt holt (siehe [Windows-Hinweise](#windows-hinweise)); nur die dort beschriebene ungerenderte SMB-Fallback-Kopie umgeht sie.
+Die Substitution passiert am Auto-Install-Endpunkt und gilt damit für jedes Format. Auch Windows-`autounattend.xml` wird für den bootenden Client gerendert, weil wimboot sie beim Boot von genau diesem Endpunkt holt (siehe [Windows-Hinweise](#windows-hinweise)). Templates mit Platzhaltern werden nie als gemeinsame SMB-Fallback-Dateien bereitgestellt.
 
 ## Beispiele
 
@@ -434,21 +457,11 @@ Damit bootet das Live-System mit deiner Config. Um auf die Platte zu installiere
 
 ### Proxmox VE (Answer-Datei)
 
-Proxmox VE installiert aus einer `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). Der Standard-Installer liest keine Answer-Datei-URL von der Kernel-Kommandozeile, daher muss die ISO einmal mit `proxmox-auto-install-assistant` vorbereitet werden, damit sie die Antwort per HTTP von Bootimus holt:
+Proxmox Virtual Environment, Backup Server und Mail Gateway installieren aus einer `answer.toml` ([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation)). Verwende die ISO so, wie du sie heruntergeladen hast. Hat ein Rechner eine Answer-Datei, fügt Bootimus deren Adresse beim Senden in die ISO ein und startet die automatische Installation. Die ISO auf dem Server bleibt unverändert. Eine ISO, die du selbst mit `proxmox-auto-install-assistant` vorbereitet hast, funktioniert ebenfalls.
 
-1. Installiere auf einem beliebigen Debian- oder Proxmox-Host `proxmox-auto-install-assistant` und remastere die ISO; die Fetch-URL zeigt dabei auf den Bootimus-Auto-Install-Endpunkt für den Dateinamen, den du gleich hochlädst:
+1. Füge die ISO unter **Images** hinzu und extrahiere ihre Boot-Dateien.
 
-   ```bash
-   proxmox-auto-install-assistant prepare-iso proxmox-ve_9.1-1.iso \
-     --fetch-from http \
-     --url "http://<server>:8080/autoinstall/proxmox-ve_9.1-1-auto-from-http.iso"
-   ```
-
-   Der Assistent legt `proxmox-ve_9.1-1-auto-from-http.iso` neben die Quelle. Die URL muss den Dateinamen der ISO enthalten, die du hochlädst — beide müssen also zusammenpassen.
-
-2. Lade die remasterte ISO über **Images** hoch. Das `proxmox`-Profil extrahiert `/boot/linux26` und `/boot/initrd.img`, und das Boot-Menü lädt die ISO selbst als zweite initrd (`proxmox.iso`) — so liefert auch der offizielle iPXE-Ablauf das Installationsmedium.
-
-3. Lege `data/autoinstall/proxmox/answer.toml` an und hänge sie an das Image, einen Client oder eine Gruppe:
+2. Lege `data/autoinstall/proxmox/answer.toml` an und hänge sie an das Image, einen Client oder eine Gruppe:
 
    ```toml
    [global]
@@ -472,9 +485,7 @@ Proxmox VE installiert aus einer `answer.toml` ([Automated Installation](https:/
    url = "{{CALLBACK_URL}}"
    ```
 
-Beim Boot `POST`et der Installer eine JSON-Beschreibung der Maschine (Produkt, ISO-Release, DMI-Daten und `network_interfaces` mit jeweils `link` und `mac`) an die URL. Bootimus liest die Interface-MACs, löst den Client über die erste auf, die zu einem bekannten Client passt (sonst greift der Image-Default), rendert die angehängte `.toml` und liefert sie als `application/toml` zurück. `{{MAC}}` ist die MAC, die gepasst hat. Der Abschnitt `[post-installation-webhook]` lässt den Installer nach Abschluss der Installation `{{CALLBACK_URL}}` aufrufen, sodass der Install-Eintrag des Clients nach `completed` wechselt.
-
-Für diesen Typ wird nichts zur Kernel-Kommandozeile hinzugefügt. Ein Kernel-Parameter `proxmox-answer=<url>` wurde upstream angefragt ([Proxmox-Bug 8219](https://bugzilla.proxmox.com/show_bug.cgi?id=8219)), ist aber noch nicht ausgeliefert; sobald das passiert, entfällt der Remastering-Schritt.
+Beim Booten schickt der Installer per `POST` eine JSON-Beschreibung des Rechners an diese Adresse. Sie enthält die MAC-Adresse, mit der der Rechner gebootet hat; Bootimus findet damit die richtige Datei, füllt die Platzhalter aus und liefert sie als `application/toml`. Bei einer selbst vorbereiteten ISO fehlt die MAC-Adresse womöglich in der URL. Dann nimmt Bootimus die erste Netzwerkschnittstelle aus der Beschreibung, die zu einem bekannten Client passt, sonst die Datei des Images. Der Abschnitt `[post-installation-webhook]` lässt den Installer nach Abschluss `{{CALLBACK_URL}}` aufrufen, sodass der Installationseintrag des Clients auf `completed` wechselt.
 
 ## Nicht unterstützt
 
@@ -561,7 +572,7 @@ Denke daran, dass `&` in XML-Attributen oder -Text als `&amp;` geschrieben werde
 
 ### Talos- und Flatcar-Nodes
 
-Kubernetes-Nodes, die über den Tab **Kubernetes** aufgenommen wurden, melden sich bereits über den Machine-Config-Ablauf und die Events `node.install_started` / `node.install_completed`. Sie brauchen keinen Callback.
+Kubernetes-Nodes, die über den Tab **Kubernetes** aufgenommen wurden, melden sich bereits über den Machine-Config-Ablauf und die Events `node.install_started` / `node.install_completed`. Sie brauchen keinen Callback. Siehe den [Kubernetes-Leitfaden](kubernetes.md).
 
 ### Historie abfragen
 
@@ -575,16 +586,20 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:8081/api/installs?limit
 
 ## Windows-Hinweise
 
+SMB-Freigabenamen enthalten einen Hash des vollständigen ISO-Dateinamens, um Satzzeichen, Groß-/Kleinschreibung und lange Namen zu unterscheiden. Nach einem Upgrade von einer Version mit Freigabenamen ohne Hash führe **Images → Patch SMB** für jedes Windows-Image aus, bevor du es bootest. Das aktualisiert den in `boot.wim` eingebetteten Freigabepfad; in den Image-Eigenschaften sind alte Patches als neu zu patchen markiert.
+
 Windows-Images booten über [wimboot](https://ipxe.org/wimboot), das jede zusätzliche `initrd`-Datei aus dem iPXE-Skript in die WinPE-RAM-Disk injiziert. Bootimus nutzt das, um die Auto-Install-Datei pro Client auszuliefern:
 
 1. Wenn für den bootenden Client eine autounattend-Datei aufgelöst wird (über die übliche [Auflösungsreihenfolge](#auflösungsreihenfolge): Client, dann Gruppe, dann Image), fügt der generierte iPXE-Boot-Abschnitt vor `boot.wim` die Zeile `initrd http://<server>:<port>/autoinstall/<iso>?mac=<mac> AutoUnattend.xml` ein.
 2. Der Auto-Install-Endpunkt rendert die Datei mit den Platzhaltern des Clients, genau wie für Linux-Installer.
 3. wimboot legt die Datei in WinPE unter `X:\Windows\System32\AutoUnattend.xml` ab.
-4. Die gepatchte `startnet.cmd` findet sie dort und startet `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
+4. Die gepatchte `startnet.cmd` trägt diesen Pfad in `HKLM\SYSTEM\Setup\UnattendFile` ein, für Skripte, die in WinPE nach der Answer-Datei suchen, und startet dann `setup.exe /unattend:X:\Windows\System32\AutoUnattend.xml`.
 
 Weil die Datei pro Client aufgelöst und gerendert wird, funktionieren Per-Client- und Per-Gruppen-Overrides sowie Platzhalter wie `{{HOSTNAME}}` unter Windows genauso wie überall sonst. Boot-Parameter werden weiterhin an wimboot durchgereicht; vermeide `rawwim`, das schaltet die Datei-Injektion ab.
 
-**SMB-Fallback.** Wenn `boot.wim` für ein Image gepatcht wird, an dem auf Image-Ebene eine autounattend-Datei hängt, stellt Bootimus diese Datei zusätzlich ungerendert als `AutoUnattend.xml` auf der SMB-Freigabe des Images bereit. `startnet.cmd` kopiert sie nur dann nach `X:\AutoUnattend.xml`, wenn wimboot nichts injiziert hat, etwa weil der Client die gepatchte `boot.wim` auf einem anderen Weg als über das Bootimus-iPXE-Menü gebootet hat. Der Fallback kennt keine Platzhalter-Substitution und keine Per-Client- oder Per-Gruppen-Overrides: Platzhalter darin erreichen Setup wörtlich.
+**SMB-Fallback.** Beim Patchen wird die Answer-Datei eines Images nur dann als `AutoUnattend.xml` auf dessen SMB-Freigabe bereitgestellt, wenn sie keine Platzhalter enthält. `startnet.cmd` nutzt diese statische Kopie nur, wenn wimboot keine Answer-Datei injiziert hat. Templates wie `{{HOSTNAME}}` oder `{{VAR.role}}` müssen über den Endpunkt pro Client laufen; erneutes Patchen entfernt eine alte Kopie auf der Freigabe. Auch wenn du die Answer-Datei des Images deaktivierst oder entfernst, verschwindet die alte Kopie beim nächsten Patchen.
+
+Führe nach dem Upgrade für vorhandene Windows-SMB-Images einmal **Images → Patch SMB** aus, um `startnet.cmd` zu aktualisieren und alte Template-Kopien zu entfernen. Spätere Änderungen an einem Template wirken beim nächsten Boot ohne erneutes Patchen. Änderungen am statischen Fallback erfordern weiterhin ein erneutes Patchen.
 
 Ohne autounattend-Datei auf irgendeiner Ebene läuft Setup wie gehabt interaktiv.
 
@@ -652,10 +667,10 @@ Den Auto-Install-Endpunkt, den Clients beim Boot ansprechen:
 GET  /autoinstall/<image-filename>?mac=<mac>             # preseed, kickstart, autoyast, agama, ignition
 GET  /autoinstall/<image-filename>/mac/<mac>/user-data   # Ubuntu autoinstall
 GET  /autoinstall/<image-filename>/mac/<mac>/meta-data   # Ubuntu autoinstall
-POST /autoinstall/<image-filename>                       # Proxmox VE (JSON system information in the body)
+POST /autoinstall/<image-filename>?mac=<mac>             # Proxmox VE (JSON system information in the body)
 ```
 
-Das Boot-Menü baut diese URLs mit der MAC-Adresse des Clients, damit Per-Client-Overrides korrekt aufgelöst werden; bei Ubuntu hängt cloud-init `user-data` und `meta-data` selbst an. Der Proxmox-Installer kennt die MAC nicht, mit der Bootimus ihn gebootet hat, daher `POST`et er seine Netzwerk-Interfaces und Bootimus gleicht sie mit der Clients-Tabelle ab. `GET`-Anfragen ohne MAC-Adresse oder in anderer Form, etwa `/autoinstall/<image-filename>/user-data`, liefern 404.
+Das Boot-Menü baut diese URLs mit der MAC-Adresse des Clients, damit Per-Client-Overrides korrekt aufgelöst werden; bei Ubuntu hängt cloud-init `user-data` und `meta-data` selbst an. Der Proxmox-Installer schickt per `POST` auch seine Netzwerkschnittstellen mit; fehlt die MAC-Adresse in der URL, gleicht Bootimus sie mit der Clients-Tabelle ab. `GET`-Anfragen ohne MAC-Adresse oder in anderer Form, etwa `/autoinstall/<image-filename>/user-data`, liefern 404.
 
 ## Fehlersuche
 
@@ -667,7 +682,7 @@ Das Boot-Menü baut diese URLs mit der MAC-Adresse des Clients, damit Per-Client
 
 Wenn `{{HOSTNAME}}` als literaler String im installierten System auftaucht, wurde die Datei vor dem Substitutions-Lauf ausgeliefert — meistens, weil der Client nur per IP gebootet hat und der Request keinen `mac`-Query-Parameter enthielt. Stelle sicher, dass das Boot-Menü URLs der Form `/autoinstall/<iso>?mac=<mac>` oder `/autoinstall/<iso>/mac/<mac>/` erzeugt.
 
-Unter Windows bedeuten wörtliche Platzhalter, dass Setup die ungerenderte Kopie von der SMB-Freigabe statt der von wimboot injizierten Datei benutzt hat. Zeige das Boot-Menü des Clients in der Vorschau an (siehe [Boot-Menü eines Clients in der Vorschau](clients.md#previewing-a-clients-boot-menu)) und prüfe, dass der Windows-Abschnitt eine Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält und die Boot-Parameter des Images kein `rawwim` enthalten.
+Unter Windows bedeuten wörtliche Platzhalter, dass Setup die ungerenderte Kopie von der SMB-Freigabe statt der von wimboot injizierten Datei benutzt hat. Eine solche Kopie liegt nur noch auf Freigaben, die eine ältere Version gepatcht hat; **Re-patch SMB** in den Image-Eigenschaften entfernt sie. Zeige das Boot-Menü des Clients in der Vorschau an (siehe [Boot-Menü eines Clients in der Vorschau](clients.md#boot-menü-eines-clients-in-der-vorschau-ansehen)) und prüfe, dass der Windows-Abschnitt eine Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält und die Boot-Parameter des Images kein `rawwim` enthalten.
 
 Ein literal gebliebenes `{{VAR.<name>}}` bedeutet, dass weder der Client noch seine Gruppe diese Variable definiert oder der Name anders geschrieben ist (Namen sind case-sensitive). Jeder unaufgelöste Platzhalter wird beim Ausliefern geloggt, und die **Vorschau** im Editor listet sie für einen gewählten Client auf, bevor irgendetwas bootet.
 
@@ -683,14 +698,14 @@ Das Feld `source:` sagt dir genau, welcher Slot gewonnen hat.
 
 ### Proxmox-Installer meldet, dass er die Answer-Datei nicht holen kann
 
-Die remasterte ISO holt von genau der URL, die `prepare-iso` eingebacken hat. Prüfe, dass der Dateiname in dieser URL zur hochgeladenen ISO passt (die ISO nach dem Remastering umzubenennen bricht das), dass der Client Port 8080 erreicht und dass auf irgendeiner Ebene der Auflösungskette eine `.toml`-Datei angehängt ist. Das Server-Log zeigt den `POST` und die aufgelöste Quelle; ein `400` bedeutet, dass der Body keine `network_interfaces` enthielt, was auf einen sehr alten Installer hindeutet.
+Prüfe, ob der Client den HTTP-Port erreicht (standardmäßig 8080) und ob auf einer Ebene der Auflösungskette eine `.toml`-Datei angehängt oder für den Rechner eine Installation offen ist. Das Server-Log zeigt die Anfrage und die verwendete Quelle. Hast du die ISO selbst vorbereitet, muss der Dateiname in ihrer URL zur hochgeladenen ISO passen. Ein `400` bedeutet, dass die URL keine MAC-Adresse hatte und die Anfrage keine `network_interfaces` enthielt.
 
 ### Windows-Setup läuft interaktiv
 
 - Für den bootenden Client muss eine autounattend-Datei aufgelöst werden: hänge eine ans Image (Image-Eigenschaften → Auto-Install), an den Client oder an seine Gruppe.
 - Zeige das Boot-Menü des Clients in der Vorschau an und prüfe, dass der Windows-Abschnitt die Zeile `initrd .../autoinstall/<iso>?mac=<mac> AutoUnattend.xml` enthält. Fehlt sie, wurde für diese MAC keine autounattend-Datei aufgelöst.
 - Stelle sicher, dass die Boot-Parameter des Images kein `rawwim` enthalten; das verhindert, dass wimboot Dateien in WinPE injiziert.
-- `boot.wim` nach einem Bootimus-Upgrade neu patchen, damit `startnet.cmd` die injizierte Datei sucht: **Images** → **Patch SMB** (oder beim nächsten Boot wird automatisch neu gepatcht).
+- `boot.wim` nach einem Bootimus-Upgrade neu patchen, damit `startnet.cmd` die injizierte Datei sucht: **Images** → **Patch SMB**.
 - Erreichbarkeit der SMB-Freigabe vom Client prüfen (`net view \\<server>` aus WinPE); der Installer selbst kommt weiterhin von der Freigabe.
 
 ### "AutoUnattend.xml neither injected by wimboot nor staged on the share, running interactive setup"

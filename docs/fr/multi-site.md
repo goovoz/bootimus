@@ -38,8 +38,10 @@ Rien ne change sur le primaire à part la création d'un token pour chaque répl
 1. Ouvre **Users** → **API Tokens** et crée un token nommé d'après le site.
 2. Choisis la portée :
    - `read` suffit pour les clients, images, groupes, cibles SAN, le thème, les profils personnalisés, les outils et les fichiers personnalisés.
-   - `admin` synchronise en plus les **fichiers d'auto-installation** et les mots de passe BMC et CHAP. Avec un token `read`, ces mots de passe arrivent masqués et la réplique garde ce qu'elle a déjà.
+   - `admin` synchronise en plus les **fichiers d'auto-installation**, les scripts enregistrés sur les images et les mots de passe BMC et CHAP. Avec un token `read`, ces mots de passe arrivent masqués et la réplique garde ce qu'elle a déjà.
 3. Copie le secret `btk_...` ; il n'est affiché qu'une fois.
+
+Utilise une adresse `https` pour le primaire. En HTTP simple, le token et tout ce qui est synchronisé peuvent être lus sur le réseau, et la réplique écrit un avertissement dans le log au démarrage.
 
 Sers l'interface d'administration du primaire en HTTPS (`--admin-tls`, voir le [guide de déploiement](deployment.md#sécuriser-linterface-dadministration)) pour que le token ne circule pas en clair.
 
@@ -87,6 +89,10 @@ Active `--proxy-dhcp` sur la réplique si le site n'a pas de serveur DHCP compat
 
 Les lignes qui disparaissent du primaire sont retirées de la réplique, à une exception près : les clients découverts au site distant et jamais promus sur le primaire sont laissés tranquilles. Les actions de prochain boot ne sont volontairement pas reflétées, car une action à usage unique consommée sur le site serait sinon réappliquée à la synchronisation suivante.
 
+Avec un token admin, les vérificateurs des démarrages protégés se synchronisent via un endpoint HTTPS distinct. Les API ordinaires des images et du thème ne les renvoient jamais. Chaque vérificateur doit correspondre à la révision de politique et à l'heure de mise à jour de son image ou de son thème avant que la réplique enregistre l'un ou l'autre champ. La rotation et la suppression d'un mot de passe atteignent un site distant à sa prochaine synchronisation réussie. Si le primaire est entièrement indisponible, la réplique garde sa dernière protection synchronisée. Si elle observe une politique protégée plus récente sans pouvoir récupérer un vérificateur correspondant, elle bloque ce démarrage jusqu'à une synchronisation réussie. Un flux indisponible, incohérent ou non pris en charge est signalé comme un échec de synchronisation. Les primaires plus anciens, sans l'endpoint des vérificateurs, ne peuvent pas fournir de démarrages protégés à une réplique à jour ; les répliques plus anciennes gardent leur comportement de refus en cas de doute et doivent être mises à niveau pour les déverrouiller.
+
+Les sauvegardes et instantanés de la base d'une réplique contiennent les mêmes vérificateurs de mots de passe que le primaire. Restreins leur accès en conséquence.
+
 ## Servir les ISOs en local ou depuis le primaire
 
 Avec `sync_isos: true` (le défaut), la réplique télécharge chaque ISO activé depuis le primaire, extrait les noyaux et initrds en local et sert les clients depuis son propre disque. La première synchronisation d'une grande bibliothèque prend du temps ; la réplique continue entre-temps de servir les images qu'elle a déjà, et les synchronisations suivantes ne transfèrent que les fichiers dont la taille a changé.
@@ -123,4 +129,4 @@ curl -X POST -H "Authorization: Bearer $TOKEN" https://branch:8081/api/replica/s
 curl -H "Authorization: Bearer $TOKEN" https://hq:8081/api/sync/manifest
 ```
 
-Le primaire expose `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` et `GET /api/sync/asset?kind=iso|tool|file` pour les répliques ; les trois acceptent des tokens de portée read.
+Le primaire expose `GET /api/sync/manifest`, `GET /api/sync/tool-files?name=` et `GET /api/sync/asset?kind=iso|tool|file` pour les répliques ; les trois acceptent des tokens de portée read. `GET /api/sync/boot-verifiers` exige un token de portée admin et HTTPS. Sa réponse contient des vérificateurs de mots de passe et doit être traitée comme sensible ; elle est marquée `Cache-Control: no-store`.

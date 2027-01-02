@@ -8,6 +8,8 @@ Kompletter Leitfaden zur Verwaltung von ISO-Images, zum Extrahieren von Boot-Dat
 - [Prüfsummen und Update-Benachrichtigungen](#prüfsummen-und-update-benachrichtigungen)
 - [Unified Kernel Images (UKI)](#unified-kernel-images-uki)
 - [OpenBSD und NetBSD](#openbsd-und-netbsd)
+- [Omarchy](#omarchy)
+- [Windows-Treiberpakete](#windows-treiberpakete)
 - [WinPE und Rettungsmedien](#winpe-und-rettungsmedien)
 - [Eigenes Boot-Skript](#eigenes-boot-skript)
 - [Kernel-Extraktion](#kernel-extraktion)
@@ -31,8 +33,10 @@ Kompletter Leitfaden zur Verwaltung von ISO-Images, zum Extrahieren von Boot-Dat
 
 ### Upload per API
 
+Hol dir zuerst ein Token: [Token holen](authentication.md#token-holen).
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -50,17 +54,20 @@ ISOs direkt auf den Server laden, ohne lokalen Upload:
 
 **Per API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
 ```
 
+**Hinweis:** Der Parameter `filename` ist optional. Ohne Angabe wird er aus dem Parameter `url` abgeleitet.
+
 **Fortschritt überwachen**:
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### Aufgaben im Hintergrund
@@ -132,9 +139,9 @@ Jede Änderung wird sofort gespeichert und erscheint im Emulator neben der Liste
 
 **Per API**:
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -151,8 +158,14 @@ Wenn du ISOs manuell ins Daten-Verzeichnis (oder Unterverzeichnisse) kopierst:
 
 **Per API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
+
+### Images, denen die ISO noch fehlt
+
+Nach einem [Konfigurationsimport](deployment.md#isos-auf-einem-neuen-server) kann es Images geben, bevor ihre ISO vorhanden ist. Die Seite **Images** listet sie über der Tabelle auf, mit dem Button **Herunterladen**, dem Pfad, an den du die Datei kopieren kannst, und **Alle vorbereiten**. Sie erscheinen erst im Boot-Menü, wenn sie bereit sind, und ein Scan behält sie.
+
+Bootimus merkt sich die Adresse jeder ISO, die es herunterlädt. Du kannst sie in den Image-Eigenschaften unter **Download-Adresse** eintragen oder ändern; Benutzernamen, Passwörter und alles nach einem `?` werden vor dem Speichern entfernt.
 
 ## Unified Kernel Images (UKI)
 
@@ -191,6 +204,29 @@ OpenBSD und NetBSD booten nicht aus einem Kernel und einer initrd nach Linux-Art
 - NetBSDs `pxeboot_ia32.bin` führt nach dem Laden einen eigenen DHCP-Austausch durch und liest das DHCP-Feld `filename`, um zwischen NFS und TFTP zu entscheiden. Ohne `tftp:`-Präfix dort fällt es auf NFS zurück, was Bootimus zu diesem Zweck nicht bereitstellt. Meldet der Loader, dass er `boot.cfg` oder den Kernel nicht öffnen kann, tippe an seinem Prompt `boot tftp:bsd/<image>/netbsd-INSTALL.gz` oder gib NetBSD-Clients auf deinem DHCP-Server `filename "tftp:boot.cfg";` mit. OpenBSDs Loader verwenden immer TFTP und brauchen keinen solchen Schritt.
 - Die Zuordnung pro Client ist an die IP-Adresse gebunden, zwei Clients hinter derselben NAT-Adresse, die innerhalb von 15 Minuten verschiedene BSD-Images booten, bekämen also dieselbe Konfiguration.
 - Autoinstall ist für die BSD-Installer noch nicht angebunden. Die Installer können ihre Sets trotzdem per HTTP aus dem entpackten ISO-Baum holen.
+
+## Omarchy
+
+Der Omarchy-Installer liest seine Pakete direkt von der ISO. Bootimus kopiert sie deshalb nicht in den Arbeitsspeicher, sondern bindet die ganze ISO über das Netzwerk (NBD) am Rechner ein. Lade sie über **Get Images** herunter, oder lade sie hoch und extrahiere sie. Alles andere ist schon eingerichtet.
+
+- Der Rechner muss Port 10809 auf dem Server erreichen. Gib ihn in Docker mit `-p 10809:10809/tcp` frei.
+- Lass `--nbd-enabled` eingeschaltet und `--nbd-port` auf 10809. Einen anderen Port kann der Installer nicht verwenden.
+- Secure Boot muss ausgeschaltet sein, weil der Kernel von Omarchy nicht von Microsoft signiert ist.
+- Auf einer Replica muss die ISO auf der Replica selbst liegen.
+
+Bootimus wurde mit Omarchy 4.6.3 auf einer virtuellen UEFI-Maschine getestet, vom Netzwerkstart bis zum fertigen Desktop. Falls es auf deiner Hardware Probleme gibt, [sag uns Bescheid](https://github.com/garybowers/bootimus/issues).
+
+## Windows-Treiberpakete
+
+Öffne ein Windows-Image und wähle **Drivers**. Lade ZIP-Pakete hoch, die die INF-Dateien und alle zugehörigen Dateien enthalten, und behalte die Ordnerstruktur des Herstellers bei. Jede ZIP-Datei darf bis zu 500 MiB groß sein, mit höchstens 10.000 Einträgen und 1 GiB entpackten Daten. Bootimus prüft das Archiv, ob die Treiber zur Hardware passen und die Signaturanforderungen erfüllen, entscheidet aber weiterhin Windows.
+
+Dieselbe ZIP-Datei lässt sich nicht zweimal zu einem Image hochladen, auch nicht unter anderem Dateinamen. Andere Images können dasselbe Paket verwenden. Entferne vorhandene Duplikate aus der Liste und wende dann die Änderungen an.
+
+Wähle nach dem Hinzufügen oder Entfernen von Paketen **Apply changes**. Das Hochladen oder Entfernen eines Pakets allein ändert das Boot-Image nicht. Der Tab zeigt den Status (ausstehend, wird angewendet, angewendet oder fehlgeschlagen), auch Fehler nach einem Neustart des Servers. Den Status gibt es auch unter `GET /api/drivers/status?imageId=...`; `POST /api/drivers/rebuild?imageId=...` liefert HTTP 202, wenn ein Rebuild angenommen wird.
+
+Zum Anwenden der Treiber braucht es eine extrahierte `sources/boot.wim` und `wimtools` auf dem Server. Bootimus baut aus der Sicherung der originalen WIM neu, legt die Pakete in getrennte Unterverzeichnisse unter `X:\drivers` und ersetzt die aktive WIM erst nach einem erfolgreichen Rebuild. Wird das letzte Paket entfernt, ist der ursprüngliche Inhalt wiederhergestellt. Vorhandene SMB-Startskripte werden erneut angewendet. Hat ein älteres Image keine Sicherung des Originals, extrahiere es neu, bevor du seine angewendeten Treiber änderst.
+
+Für das automatische Laden richte Windows SMB ein und verwende **Patch SMB**. Das Startskript lädt die Treiber, bevor es sich mit der Installationsfreigabe verbindet, und übergibt dasselbe Verzeichnis an das Windows-Setup. Eigene WinPE-Medien brauchen ein eigenes Skript zum Laden der Treiber; Layouts ohne `sources/boot.wim` unterstützt diese Treiberverwaltung nicht.
 
 ## WinPE und Rettungsmedien
 
@@ -253,7 +289,7 @@ Gut zu wissen:
 - Das Skript darf bis zu 16 KiB Text enthalten.
 - Auto-Install-Parameter werden nicht automatisch ergänzt. Übergib `{{AUTOINSTALL_URL}}` selbst an den Installer, wo das Image es braucht.
 - Eigene Labels teilen sich den Namensraum mit dem Menü. Gib ihnen ein eindeutiges Präfix; `start`, `failed`, `local` und Namen, die mit `iso`, `group` oder `tool-` beginnen, gehören Bootimus.
-- Mit **Preview Menu** in einer Client-Zeile siehst du das Skript genau so, wie dieser Client es erhält.
+- Mit **Preview Menu** in einer Client-Zeile siehst du das Skript genau so, wie dieser Client es erhält. Siehe [Boot-Menü eines Clients in der Vorschau ansehen](clients.md#boot-menü-eines-clients-in-der-vorschau-ansehen).
 
 ## Kernel-Extraktion
 
@@ -279,7 +315,7 @@ Casper-basierte Live-ISOs (Ubuntu, Linux Mint und andere) sind eine Ausnahme vom
 
 **Per API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -348,6 +384,8 @@ Nach der Extraktion wählt Bootimus automatisch die optimale Boot-Methode:
 
 Manche Installer-ISOs (Debian, Ubuntu Server) enthalten kein komplettes OS — sie sind so gebaut, dass sie während der Installation Pakete herunterladen. Für die unterstützt Bootimus den Download offizieller Netboot-Dateien.
 
+Netboot-Dateien für Debian und Kali werden über HTTPS geladen und mit der von der Distribution veröffentlichten Datei `SHA256SUMS` verglichen. Lässt sie sich nicht abrufen oder weicht die Prüfsumme ab, wird nichts entpackt. Die eingebauten Boot-Tools werden genauso geprüft, wenn ihr Projekt eine Prüfsumme veröffentlicht; das Server-Log nennt die Tools, die nicht geprüft werden konnten.
+
 ###  Netboot-Bedarf erkennen
 
 Wenn du ein Debian- oder Ubuntu-Server-Installer-ISO extrahierst, erkennt Bootimus, dass es Netboot braucht:
@@ -371,7 +409,7 @@ Wenn du ein Debian- oder Ubuntu-Server-Installer-ISO extrahierst, erkennt Bootim
 
 **Per API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -381,7 +419,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot-Dateien sind offizielle, minimale Boot-Dateien der Distributionen:
 
 **Debian-Netboot**:
-- Quelle: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Quelle: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Größe: ~30 MB
 - Enthält: `vmlinuz`, `initrd.gz`, Installer-Dateien
 
@@ -417,7 +455,7 @@ ISO-Struktur:
 │   └── initrd.gz
 ```
 
-**Netboot-URL**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot-URL**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Boot-Parameter**: `priority=critical ip=dhcp`
 
@@ -571,6 +609,7 @@ Bootimus-Versionen vor v0.1.62 gaben auch den Casper-Profilen eine `fetch=`-Zeil
 | Distribution | Kernel-Extraktion | Netboot | Hinweise |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** |  Ja |  N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Ja |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** |  Ja |  N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** |  Ja |  N/A | `/isolinux/vmlinuz` |
 | **Debian (Installer)** |  Ja |  Ja | `/install/vmlinuz` + Netboot |
@@ -578,7 +617,7 @@ Bootimus-Versionen vor v0.1.62 gaben auch den Casper-Profilen eine `fetch=`-Zeil
 | **Ubuntu Desktop** |  Ja |  Nein | `/casper/vmlinuz`; gesamtes ISO wird ins RAM geladen |
 | **Ubuntu Server** |  Ja |  Ja | `/install/vmlinuz` + Netboot |
 | **Pop!_OS** |  Ja |  Nein | `/casper/vmlinuz` |
-| **TrueNAS SCALE** |  Ja |  Nein | 25.10.2.1: Installation und Festplattenstart in UEFI-QEMU; vollständiger ISO-Download |
+| **TrueNAS SCALE** |  Ja |  Nein | 25.10.2.1: Installation (von Hand und unbeaufsichtigt) und Festplattenstart in UEFI-QEMU; vollständiger ISO-Download |
 | **Proxmox VE** |  Ja |  Nein | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** |  Ja |  N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** |  N/A |  N/A | Sanboot |
@@ -638,6 +677,8 @@ Bereits extrahierte Images erneut extrahieren, um die alten Debian-Einstellungen
 /boot/initrd.img
 ```
 
+Unbeaufsichtigte Installationen beschreibt [Installieren ohne eigene Datei](auto-install.md#installieren-ohne-eigene-datei). Das Boot-Menü sendet die ISO zusammen mit der initrd, und der Installer behält sie im Arbeitsspeicher: Virtual Environment 9.3 braucht einen Rechner mit 6 GB. Ältere Images brauchen womöglich 8 GB.
+
 ## Fehlersuche
 
 ### Extraktion fehlgeschlagen
@@ -679,7 +720,7 @@ sudo umount /mnt
 **Lösungen**:
 ```bash
 # Mirror-Konnektivität testen
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Server-Logs prüfen
 docker logs bootimus | grep -i netboot
@@ -698,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **Lösung**:
 ```bash
 # Kernel/initrd neu extrahieren
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Oder ISOs neu scannen
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Live-ISO-Boot bricht mit "No space left on device" ab
@@ -727,13 +768,13 @@ Details stehen unter [Speicherbedarf von Casper-Live-ISOs](#speicherbedarf-von-c
 **Lösung**:
 ```bash
 # Image-Details prüfen
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Felder netboot_required und netboot_url verifizieren
 # Wenn netboot_url leer ist, ist die ISO-Erkennung wohl fehlgeschlagen
 
 # Neu-Extraktion versuchen
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```

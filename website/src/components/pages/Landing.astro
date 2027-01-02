@@ -64,6 +64,7 @@ const loaders = loaderKeys.map((k) => ({
     --cap-add NET_BIND_SERVICE \
     -p 67:67/udp -p 69:69/udp \
     -p 8080:8080/tcp -p 8081:8081/tcp \
+    -p 10809:10809/tcp \
     -v $(pwd)/data:/data \
     <span class="kw">garybowers/bootimus:latest</span>
 

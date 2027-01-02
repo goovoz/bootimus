@@ -8,6 +8,8 @@
 - [Контрольные суммы и уведомления об обновлениях](#контрольные-суммы-и-уведомления-об-обновлениях)
 - [Унифицированные образы ядра (UKI)](#унифицированные-образы-ядра-uki)
 - [OpenBSD и NetBSD](#openbsd-и-netbsd)
+- [Omarchy](#omarchy)
+- [Пакеты драйверов Windows](#пакеты-драйверов-windows)
 - [WinPE и спасательные носители](#winpe-и-спасательные-носители)
 - [Собственный сценарий загрузки](#собственный-сценарий-загрузки)
 - [Извлечение kernel](#извлечение-kernel)
@@ -31,8 +33,10 @@
 
 ### Загрузка через API
 
+Сначала получите токен: [Получить токен](authentication.md#получить-токен).
+
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/upload \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/upload \
   -F "file=@/path/to/ubuntu-24.04-live-server-amd64.iso" \
   -F "description=Ubuntu 24.04 LTS Server" \
   -F "public=true"
@@ -50,17 +54,20 @@ curl -u admin:password -X POST http://localhost:8081/api/images/upload \
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/download \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso",
+    "filename": "ubuntu-24.04-live-server-amd64.iso",
     "description": "Ubuntu 24.04 LTS Server"
   }'
 ```
 
+**NB** Параметр `filename` необязателен. Если он не задан, имя берётся из параметра `url`.
+
 **Отслеживание прогресса**:
 ```bash
-curl -u admin:password http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/downloads/progress?filename=ubuntu-24.04-live-server-amd64.iso
 ```
 
 ### Фоновые задания
@@ -132,9 +139,9 @@ ISO, размещённые в поддиректориях, автоматич�
 
 **Через API**:
 ```bash
-curl -u admin:password http://localhost:8081/api/boot-menu/layout
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/boot-menu/layout
 
-curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
+curl -H "Authorization: Bearer $TOKEN" -X PUT http://localhost:8081/api/boot-menu/layout \
   -H "Content-Type: application/json" \
   -d '{"menus":[{"id":3,"entries":["image:debian-13.iso","tool:memtest86plus","heading:Leave","back"]}]}'
 ```
@@ -151,8 +158,14 @@ curl -u admin:password -X PUT http://localhost:8081/api/boot-menu/layout \
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
+
+### Образы, ожидающие свой ISO
+
+После [импорта конфигурации](deployment.md#iso-на-новом-сервере) образы могут существовать раньше, чем их ISO. Страница **Images** перечисляет их над таблицей с кнопкой **Скачать**, путём, куда скопировать файл, и кнопкой **Подготовить все**. Пока они не готовы, в меню загрузки они не появляются, а сканирование их сохраняет.
+
+Bootimus запоминает адрес каждого скачанного им ISO. Введите или измените его в поле **Адрес загрузки** в свойствах образа; имена пользователей, пароли и всё после `?` удаляются перед сохранением.
 
 ## Унифицированные образы ядра (UKI)
 
@@ -191,6 +204,29 @@ OpenBSD и NetBSD не загружаются из ядра и initrd в сти�
 - `pxeboot_ia32.bin` в NetBSD после загрузки выполняет собственный обмен DHCP и по полю DHCP `filename` решает, использовать NFS или TFTP. Без префикса `tftp:` в нём он по умолчанию выбирает NFS, который Bootimus для этой цели не предоставляет. Если загрузчик сообщает, что не может открыть `boot.cfg` или ядро, введите `boot tftp:bsd/<image>/netbsd-INSTALL.gz` в его приглашении или задайте для клиентов NetBSD `filename "tftp:boot.cfg";` на своём DHCP-сервере. Загрузчики OpenBSD всегда используют TFTP, и такой шаг им не нужен.
 - Привязка к клиенту ведётся по IP-адресу, поэтому два клиента за одним NAT-адресом, загружающие разные BSD-образы в течение 15 минут, получат одну и ту же конфигурацию.
 - Автоустановка для установщиков BSD пока не подключена. Установщики по-прежнему могут брать наборы из распакованного дерева ISO по HTTP.
+
+## Omarchy
+
+Установщик Omarchy читает пакеты прямо с ISO, поэтому Bootimus не копирует образ в память, а подключает его к машине по сети целиком (NBD). Скачайте его через **Get Images** или загрузите сами и извлеките. Всё остальное уже настроено.
+
+- Машине нужен доступ к порту 10809 на сервере. В Docker опубликуйте его параметром `-p 10809:10809/tcp`.
+- Не отключайте `--nbd-enabled` и оставьте `--nbd-port` равным 10809. Другой порт установщик использовать не может.
+- Secure Boot должен быть выключен: ядро Omarchy не подписано Microsoft.
+- На реплике ISO должен храниться на самой реплике.
+
+Bootimus проверен с Omarchy 4.6.3 на виртуальной машине с UEFI: от сетевой загрузки до готового рабочего стола. Если на вашем оборудовании что-то не работает, [сообщите нам](https://github.com/garybowers/bootimus/issues).
+
+## Пакеты драйверов Windows
+
+Откройте образ Windows и выберите вкладку **Drivers**. Загрузите ZIP-пакеты с INF-файлами и всеми сопутствующими файлами, сохранив структуру каталогов производителя. Каждый ZIP может быть размером до 500 МиБ, содержать не более 10 000 записей и до 1 ГиБ распакованных данных. Bootimus проверяет архив, но подходят ли драйверы к оборудованию и отвечают ли требованиям к подписи, по-прежнему решает Windows.
+
+Один и тот же ZIP нельзя загрузить в образ дважды, даже под другим именем файла. Другие образы могут использовать тот же пакет. Удалите из списка имеющиеся дубликаты и затем примените изменения.
+
+После добавления или удаления пакетов нажмите **Apply changes**. Сама по себе загрузка или удаление пакета не меняет загрузочный образ. Вкладка показывает состояние: ожидает, применяется, применено или ошибка, включая сбои после перезапуска сервера. Состояние также доступно по `GET /api/drivers/status?imageId=...`; `POST /api/drivers/rebuild?imageId=...` возвращает HTTP 202, когда пересборка принята.
+
+Для применения драйверов нужны извлечённый `sources/boot.wim` и `wimtools` на сервере. Bootimus пересобирает образ из резервной копии исходного WIM, держит пакеты в отдельных подкаталогах внутри `X:\drivers` и заменяет действующий WIM только после успешной пересборки. Удаление последнего пакета восстанавливает исходное содержимое. Существующие сценарии запуска SMB применяются заново. Если у старого образа нет резервной копии оригинала, извлеките его повторно, прежде чем менять применённые драйверы.
+
+Для автоматической загрузки драйверов настройте Windows SMB и используйте **Patch SMB**. Сценарий запуска загружает драйверы до подключения к установочной шаре и передаёт тот же каталог установщику Windows. Собственному носителю WinPE нужен свой сценарий загрузки драйверов; раскладки без `sources/boot.wim` этим управлением драйверами не поддерживаются.
 
 ## WinPE и спасательные носители
 
@@ -279,7 +315,7 @@ Live-ISO на casper (Ubuntu, Linux Mint и другие) — исключени
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04-live-server-amd64.iso"}'
 ```
@@ -348,6 +384,8 @@ Bootimus автоматически определяет дистрибутив 
 
 Некоторые ISO-установщики (Debian, Ubuntu Server) не содержат полную ОС — они спроектированы качать пакеты во время установки. Для них Bootimus поддерживает скачивание официальных netboot-файлов.
 
+Файлы netboot для Debian и Kali загружаются по HTTPS и сверяются с файлом `SHA256SUMS`, который публикует дистрибутив. Если его не удалось получить или контрольная сумма не совпала, ничего не распаковывается. Встроенные загрузочные инструменты проверяются так же, если их проект публикует контрольную сумму; инструменты, которые проверить не удалось, указаны в логе сервера.
+
 ### Определение требования netboot
 
 Когда вы извлекаете ISO установщика Debian или Ubuntu Server, Bootimus определяет, что нужен netboot:
@@ -371,7 +409,7 @@ Bootimus автоматически определяет дистрибутив 
 
 **Через API**:
 ```bash
-curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/netboot/download \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
@@ -381,7 +419,7 @@ curl -u admin:password -X POST http://localhost:8081/api/images/netboot/download
 Netboot-файлы — это официальные минимальные загрузочные файлы дистрибутивов:
 
 **Debian netboot**:
-- Источник: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+- Источник: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 - Размер: ~30 МБ
 - Содержит: `vmlinuz`, `initrd.gz`, файлы установщика
 
@@ -417,7 +455,7 @@ Netboot-файлы — это официальные минимальные за
 │   └── initrd.gz
 ```
 
-**Netboot URL**: `http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
+**Netboot URL**: `https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz`
 
 **Параметры загрузки**: `priority=critical ip=dhcp`
 
@@ -571,6 +609,7 @@ initrd=initrd boot=live priority=critical fetch={{SQUASHFS}}
 | Дистрибутив | Извлечение kernel | Netboot | Заметки |
 |--------------|-------------------|---------|-------|
 | **Arch Linux** | Да | N/A | `/arch/boot/x86_64/vmlinuz-linux` |
+| **Omarchy** |  Да |  N/A | `/arch/boot/x86_64/vmlinuz-linux-omarchy` |
 | **Fedora Workstation** | Да | N/A | `/isolinux/vmlinuz` |
 | **Rocky Linux** | Да | N/A | `/isolinux/vmlinuz` |
 | **Debian (installer)** | Да | Да | `/install/vmlinuz` + netboot |
@@ -578,7 +617,7 @@ initrd=initrd boot=live priority=critical fetch={{SQUASHFS}}
 | **Ubuntu Desktop** | Да | Нет | `/casper/vmlinuz`; весь ISO скачивается в ОЗУ |
 | **Ubuntu Server** | Да | Да | `/install/vmlinuz` + netboot |
 | **Pop!_OS** | Да | Нет | `/casper/vmlinuz` |
-| **TrueNAS SCALE** | Да | Нет | 25.10.2.1: установка и загрузка с диска в QEMU UEFI; загрузка всего ISO |
+| **TrueNAS SCALE** | Да | Нет | 25.10.2.1: установка (вручную и автоматическая) и загрузка с диска в QEMU UEFI; загрузка всего ISO |
 | **Proxmox VE** | Да | Нет | `/boot/linux26` + `/boot/initrd.img` |
 | **openSUSE** | Да | N/A | `/boot/x86_64/loader/linux` |
 | **NixOS** | N/A | N/A | Sanboot |
@@ -638,6 +677,8 @@ Bootimus распознаёт SCALE по файлу `TrueNAS-SCALE.update` и в
 /boot/initrd.img
 ```
 
+Об автоматической установке см. [Установка без своего файла](auto-install.md#установка-без-своего-файла). Загрузочное меню отправляет ISO вместе с initrd, и установщик держит его в памяти: Virtual Environment 9.3 нужна машина с 6 ГБ. Более старым образам может понадобиться 8 ГБ.
+
 ## Диагностика
 
 ### Извлечение упало
@@ -679,7 +720,7 @@ sudo umount /mnt
 **Решения**:
 ```bash
 # Тест связности с зеркалом
-curl -I http://ftp.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
+curl -I https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/netboot.tar.gz
 
 # Проверить логи сервера
 docker logs bootimus | grep -i netboot
@@ -698,12 +739,12 @@ tar -tzf netboot.tar.gz | grep vmlinuz
 **Решение**:
 ```bash
 # Перезапустить извлечение kernel/initrd
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "ubuntu-24.04.iso"}'
 
 # Или пересканировать ISO
-curl -u admin:password -X POST http://localhost:8081/api/scan
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/scan
 ```
 
 ### Загрузка live-ISO обрывается с «No space left on device»
@@ -727,13 +768,13 @@ curl -u admin:password -X POST http://localhost:8081/api/scan
 **Решение**:
 ```bash
 # Проверить детали образа
-curl -u admin:password http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/images | jq '.data[] | select(.filename=="debian-13.2.0-amd64-netinst.iso")'
 
 # Проверьте поля netboot_required и netboot_url
 # Если netboot_url пустой, определение ISO могло провалиться
 
 # Попробуйте переизвлечь
-curl -u admin:password -X POST http://localhost:8081/api/images/extract \
+curl -H "Authorization: Bearer $TOKEN" -X POST http://localhost:8081/api/images/extract \
   -H "Content-Type: application/json" \
   -d '{"filename": "debian-13.2.0-amd64-netinst.iso"}'
 ```
