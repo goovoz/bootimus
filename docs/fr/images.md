@@ -214,7 +214,7 @@ L'installateur d'Omarchy lit ses paquets directement sur l'ISO. Bootimus connect
 - Secure Boot doit être désactivé, car le kernel d'Omarchy n'est pas signé par Microsoft.
 - Sur un réplica, l'ISO doit se trouver sur le réplica lui-même.
 
-Omarchy ne teste cette méthode que sur des machines BIOS. Le démarrage en UEFI avec Bootimus est nouveau : [dis-nous](https://github.com/garybowers/bootimus/issues) comment ça se passe.
+Bootimus a été testé avec Omarchy 4.6.3 sur une machine virtuelle UEFI, du démarrage réseau jusqu'au bureau terminé. En cas de problème sur ton matériel, [dis-le-nous](https://github.com/garybowers/bootimus/issues).
 
 ## Packs de pilotes Windows
 

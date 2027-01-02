@@ -214,7 +214,7 @@ El instalador de Omarchy lee sus paquetes directamente de la ISO, así que Booti
 - Secure Boot debe estar desactivado, porque el kernel de Omarchy no está firmado por Microsoft.
 - En una réplica, la ISO debe estar guardada en la propia réplica.
 
-Omarchy solo prueba este método en máquinas BIOS. Arrancarlo en UEFI con Bootimus es nuevo, así que [cuéntanos](https://github.com/garybowers/bootimus/issues) qué tal va.
+Bootimus se probó con Omarchy 4.6.3 en una máquina virtual UEFI, desde el arranque por red hasta el escritorio terminado. Si falla en tu hardware, [cuéntanoslo](https://github.com/garybowers/bootimus/issues).
 
 ## Paquetes de drivers de Windows
 

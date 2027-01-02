@@ -214,7 +214,7 @@ Omarchy 安装程序直接从 ISO 读取软件包，因此 Bootimus 不会将其
 - 必须关闭 Secure Boot，因为 Omarchy 的内核没有 Microsoft 签名。
 - 在副本服务器上，ISO 必须保存在副本服务器本地。
 
-Omarchy 官方仅在 BIOS 机器上测试此方式。通过 Bootimus 在 UEFI 下启动是新功能，欢迎[告诉我们](https://github.com/garybowers/bootimus/issues)结果。
+Bootimus 已在 UEFI 虚拟机上用 Omarchy 4.6.3 测试，从网络引导一直到进入桌面。如果在您的硬件上出现问题，请[告诉我们](https://github.com/garybowers/bootimus/issues)。
 
 ## Windows 驱动包
 

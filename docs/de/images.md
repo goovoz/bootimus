@@ -214,7 +214,7 @@ Der Omarchy-Installer liest seine Pakete direkt von der ISO. Bootimus kopiert si
 - Secure Boot muss ausgeschaltet sein, weil der Kernel von Omarchy nicht von Microsoft signiert ist.
 - Auf einer Replica muss die ISO auf der Replica selbst liegen.
 
-Omarchy testet diesen Weg nur für BIOS-Rechner. Der Start unter UEFI über Bootimus ist neu, also [erzähl uns](https://github.com/garybowers/bootimus/issues), wie es läuft.
+Bootimus wurde mit Omarchy 4.6.3 auf einer virtuellen UEFI-Maschine getestet, vom Netzwerkstart bis zum fertigen Desktop. Falls es auf deiner Hardware Probleme gibt, [sag uns Bescheid](https://github.com/garybowers/bootimus/issues).
 
 ## Windows-Treiberpakete
 

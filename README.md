@@ -177,7 +177,7 @@ The guides are available in [English](docs/en), [Deutsch](docs/de), [Español](d
 ### Debian/Ubuntu-based
 - Ubuntu (all flavours), Debian, Linux Mint, Pop!_OS, Kali, Parrot, Zorin, elementary OS, MX Linux, antiX, Devuan, PureOS, Deepin, LMDE, Tails, Raspberry Pi OS, TrueNAS SCALE, Proxmox
 
-**Omarchy** (new, feedback welcome) installs from its ISO over NBD, so clients must reach port 10809 on the server. See the [Image Management Guide](docs/en/images.md#omarchy).
+**Omarchy** installs from its ISO over NBD, so clients must reach port 10809 on the server. See the [Image Management Guide](docs/en/images.md#omarchy).
 
 **Proxmox** and **TrueNAS** can install themselves too. Both load their whole ISO into memory: allow 6 GB for Proxmox VE 9.3 and 8 GB for TrueNAS 25.10. See [Install Without Writing a File](docs/en/auto-install.md#install-without-writing-a-file).
 

@@ -214,7 +214,7 @@ OpenBSD и NetBSD не загружаются из ядра и initrd в сти�
 - Secure Boot должен быть выключен: ядро Omarchy не подписано Microsoft.
 - На реплике ISO должен храниться на самой реплике.
 
-Сам проект Omarchy проверяет этот способ только на машинах с BIOS. Запуск в режиме UEFI через Bootimus — новая возможность, поэтому [расскажите нам](https://github.com/garybowers/bootimus/issues), как всё прошло.
+Bootimus проверен с Omarchy 4.6.3 на виртуальной машине с UEFI: от сетевой загрузки до готового рабочего стола. Если на вашем оборудовании что-то не работает, [сообщите нам](https://github.com/garybowers/bootimus/issues).
 
 ## Пакеты драйверов Windows
 

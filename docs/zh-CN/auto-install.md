@@ -457,7 +457,7 @@ Agama 只认 `inst.auto`;如果你的 Leap 16 或 Tumbleweed 介质引导的是 
 
 ### Proxmox VE (应答文件)
 
-Proxmox Virtual Environment、Backup Server 和 Mail Gateway 通过 `answer.toml` 安装([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation))。直接使用下载的原始 ISO 即可。当机器有应答文件时,Bootimus 会在发送 ISO 的同时加入该文件的地址,并启动自动安装程序。服务器上的 ISO 不会改变。你自己用 `proxmox-auto-install-assistant` 制作的 ISO 也可以使用。
+Proxmox Virtual Environment、Backup Server 和 Mail Gateway 通过 `answer.toml` 安装([Automated Installation](https://pve.proxmox.com/wiki/Automated_Installation))。直接使用下载的原始 ISO 即可。当机器有应答文件时,Bootimus 会在发送 ISO 的同时加入该文件的地址,并启动自动安装程序。服务器上的 ISO 不会改变。您自己用 `proxmox-auto-install-assistant` 制作的 ISO 也可以使用。
 
 1. 在 **Images** 中添加 ISO,并提取其引导文件。
 
@@ -485,7 +485,7 @@ Proxmox Virtual Environment、Backup Server 和 Mail Gateway 通过 `answer.toml
    url = "{{CALLBACK_URL}}"
    ```
 
-引导时,安装程序会把机器的 JSON 描述以 `POST` 发送到该地址。地址中包含机器引导时使用的 MAC 地址,因此 Bootimus 能找到正确的文件,填入占位符,并以 `application/toml` 返回。你自己制作的 ISO,其 URL 中可能没有 MAC 地址。此时 Bootimus 使用描述中第一个与已知客户端匹配的网络接口;如果都不匹配,则使用镜像自身的文件。`[post-installation-webhook]` 部分会让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,使该客户端的安装记录变为 `completed`。
+引导时,安装程序会把机器的 JSON 描述以 `POST` 发送到该地址。地址中包含机器引导时使用的 MAC 地址,因此 Bootimus 能找到正确的文件,填入占位符,并以 `application/toml` 返回。您自己制作的 ISO,其 URL 中可能没有 MAC 地址。此时 Bootimus 使用描述中第一个与已知客户端匹配的网络接口;如果都不匹配,则使用镜像自身的文件。`[post-installation-webhook]` 部分会让安装程序在安装完成后调用 `{{CALLBACK_URL}}`,使该客户端的安装记录变为 `completed`。
 
 ## 不支持的发行版
 
@@ -698,7 +698,7 @@ Served auto-install script for ... (source: client:..., type: ..., size: ...)
 
 ### Proxmox 安装程序提示无法获取应答文件
 
-请检查客户端能否访问 HTTP 端口(默认 8080),以及解析链的某个层级是否挂载了 `.toml` 文件,或者该机器是否有未结束的安装。服务器日志会显示该请求和使用的来源。如果 ISO 是你自己制作的,其 URL 中的文件名必须与上传的 ISO 一致。`400` 表示 URL 中没有 MAC 地址,并且请求中没有 `network_interfaces`。
+请检查客户端能否访问 HTTP 端口(默认 8080),以及解析链的某个层级是否挂载了 `.toml` 文件,或者该机器是否有未结束的安装。服务器日志会显示该请求和使用的来源。如果 ISO 是您自己制作的,其 URL 中的文件名必须与上传的 ISO 一致。`400` 表示 URL 中没有 MAC 地址,并且请求中没有 `network_interfaces`。
 
 ### Windows Setup 交互式运行
 
