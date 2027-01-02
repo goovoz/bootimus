@@ -1072,6 +1072,7 @@ body.read-only :is(.main-content, .modal) .btn:not(.read-ok):not(.modal-close):n
 .about-support-row .btn { margin: 0; flex-shrink: 0; position: relative; text-decoration: none; border-color: var(--support); }
 #about-sponsors { margin-top: 14px; }
 .about-footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 18px; font-size: 12px; }
+#client-detail-provisioning-extra a { color: var(--text-primary); }
 .about-footer a { position: relative; color: var(--text-secondary); }
 .about-footer a:hover { color: var(--text-primary); }
 
