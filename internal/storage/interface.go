@@ -13,6 +13,8 @@ type Snapshotter interface {
 
 type Storage interface {
 	AutoMigrate() error
+	CheckSchema() error
+	Transaction(run func(tx Storage) error) error
 	Close() error
 	Snapshotter
 
@@ -206,8 +208,13 @@ type Storage interface {
 	ListNodeImages() ([]*models.NodeImage, error)
 	GetNodeImage(id uint) (*models.NodeImage, error)
 	CreateNodeImage(image *models.NodeImage) error
+	UpdateNodeImage(image *models.NodeImage) error
 	SetNodeImageDownloaded(id uint, downloaded bool) error
 	DeleteNodeImage(id uint) error
+	ListNodeImageNodes(imageID uint) ([]*models.Client, error)
+	CountNodeImageNodes() (map[uint]int, error)
+	AssignNodeToImage(mac string, imageID uint, token string, expires time.Time) error
+	AdvanceNodeInstall(mac, token, from, to string) (bool, error)
 
 	ListClusters() ([]*models.Cluster, error)
 	GetCluster(id uint) (*models.Cluster, error)
